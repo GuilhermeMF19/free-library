@@ -67,26 +67,8 @@ async def _register_user(
     return data["access_token"], uuid.UUID(data["user"]["id"])
 
 
-def _build_valid_pdf_bytes(text: str) -> bytes:
-    """Build a minimal valid single-page PDF containing extractable ASCII text."""
-    escaped = text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
-    stream_content = f"BT\n/F1 12 Tf\n72 720 Td\n({escaped}) Tj\nET\n".encode("latin-1")
-
-    objects = [
-        b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
-        b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
-        (
-            b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
-            b"/Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n"
-        ),
-        (
-            f"4 0 obj\n<< /Length {len(stream_content)} >>\nstream\n".encode("latin-1")
-            + stream_content
-            + b"\nendstream\nendobj\n"
-        ),
-        b"5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n",
-    ]
-
+def _assemble_pdf(objects: list[bytes]) -> bytes:
+    """Assemble PDF objects into a valid cross-referenced PDF byte stream."""
     buffer = io.BytesIO()
     buffer.write(b"%PDF-1.4\n")
     offsets: list[int] = [0]
@@ -106,6 +88,49 @@ def _build_valid_pdf_bytes(text: str) -> bytes:
         )
     )
     return buffer.getvalue()
+
+
+def _build_valid_pdf_bytes(text: str) -> bytes:
+    """Build a minimal valid single-page PDF containing extractable ASCII text."""
+    escaped = text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+    stream_content = f"BT\n/F1 12 Tf\n72 720 Td\n({escaped}) Tj\nET\n".encode("latin-1")
+
+    objects = [
+        b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+        b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
+        (
+            b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+            b"/Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n"
+        ),
+        (
+            f"4 0 obj\n<< /Length {len(stream_content)} >>\nstream\n".encode("latin-1")
+            + stream_content
+            + b"\nendstream\nendobj\n"
+        ),
+        b"5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n",
+    ]
+    return _assemble_pdf(objects)
+
+
+def _build_corrupted_flate_pdf_bytes() -> bytes:
+    """Build a PDF with a corrupted FlateDecode stream that triggers zlib decompression error."""
+    bad_stream = b"not-a-valid-zlib-compressed-stream"
+    objects = [
+        b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+        b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
+        (
+            b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+            b"/Contents 4 0 R >>\nendobj\n"
+        ),
+        (
+            f"4 0 obj\n<< /Filter /FlateDecode /Length {len(bad_stream)} >>\nstream\n".encode(
+                "latin-1"
+            )
+            + bad_stream
+            + b"\nendstream\nendobj\n"
+        ),
+    ]
+    return _assemble_pdf(objects)
 
 
 def _build_blank_pdf_bytes() -> bytes:
@@ -376,6 +401,19 @@ async def test_import_rejects_oversized_file_with_413_and_corrupted_pdf_with_422
         headers=headers,
     )
     assert corrupted_pdf.status_code == 422
+
+    corrupted_flate_pdf = await client.post(
+        "/api/books/import",
+        files={
+            "file": (
+                "flate-corrompido.pdf",
+                _build_corrupted_flate_pdf_bytes(),
+                "application/pdf",
+            )
+        },
+        headers=headers,
+    )
+    assert corrupted_flate_pdf.status_code == 422
 
     encrypted_pdf = await client.post(
         "/api/books/import",

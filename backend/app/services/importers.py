@@ -2,7 +2,6 @@ from io import BytesIO
 from pathlib import Path
 
 from pypdf import PdfReader
-from pypdf.errors import PyPdfError
 
 SUPPORTED_EXTENSIONS = frozenset({".md", ".txt", ".pdf"})
 MAX_TITLE_LENGTH = 500
@@ -62,7 +61,7 @@ def _extract_pdf_text(data: bytes) -> str:
                 pages_text.append(page_text)
     except ImportValidationError:
         raise
-    except (PyPdfError, ValueError, OSError, TypeError, IndexError, KeyError) as exc:
+    except Exception as exc:
         raise ImportValidationError(
             status_code=422,
             detail="Invalid or corrupted PDF file",
