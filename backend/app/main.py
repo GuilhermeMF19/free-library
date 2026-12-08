@@ -3,11 +3,14 @@ from fastapi.responses import JSONResponse
 
 from app.plans import PlanLimitExceededError
 from app.routers.auth import router as auth_router
+from app.routers.books import router as books_router
 from app.routers.library import ShelfNotEmptyError, router as library_router
 
 app = FastAPI(title="Biblioteca Digital 3D API", version="0.1.0")
+app.state.enqueue_book_indexing = None
 app.include_router(auth_router)
 app.include_router(library_router)
+app.include_router(books_router)
 
 
 @app.exception_handler(PlanLimitExceededError)
