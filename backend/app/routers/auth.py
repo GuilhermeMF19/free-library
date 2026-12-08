@@ -1,3 +1,5 @@
+import asyncio
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -55,9 +57,10 @@ async def register(
             detail="Email already registered",
         )
 
+    password_hash = await asyncio.to_thread(hash_password, payload.password)
     user = User(
         email=email,
-        password_hash=hash_password(payload.password),
+        password_hash=password_hash,
         name=payload.name.strip(),
         plan_tier="free",
     )
@@ -122,7 +125,10 @@ async def login(
     result = await db.execute(select(User).where(User.email == email))
     user = result.scalar_one_or_none()
 
-    if user is None or not verify_password(payload.password, user.password_hash):
+    is_valid = user is not None and await asyncio.to_thread(
+        verify_password, payload.password, user.password_hash
+    )
+    if not is_valid:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",

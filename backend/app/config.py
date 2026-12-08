@@ -10,7 +10,7 @@ class Settings(BaseSettings):
     jwt_secret: str = "dev-secret-key-change-in-production!"
     embedding_provider: str = "fastembed"
     embedding_model: str = "intfloat/multilingual-e5-small"
-    allow_demo_plan_switch: bool = True
+    allow_demo_plan_switch: bool = False
     max_upload_bytes: int = 10_485_760
 
     model_config = SettingsConfigDict(

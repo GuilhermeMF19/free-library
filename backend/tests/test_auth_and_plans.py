@@ -191,7 +191,11 @@ async def test_demo_plan_switch_forbidden_when_flag_disabled(
     client: AsyncClient,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """POST /api/auth/demo-plan returns 403 when ALLOW_DEMO_PLAN_SWITCH is false."""
+    """POST /api/auth/demo-plan returns 403 by default when flag is not enabled."""
+    monkeypatch.delenv("ALLOW_DEMO_PLAN_SWITCH", raising=False)
+    get_settings.cache_clear()
+    assert get_settings().allow_demo_plan_switch is False
+
     email = f"demo-off-{uuid.uuid4().hex[:8]}@example.com"
     reg = await client.post(
         "/api/auth/register",
@@ -199,9 +203,6 @@ async def test_demo_plan_switch_forbidden_when_flag_disabled(
     )
     assert reg.status_code == 201
     token = reg.json()["access_token"]
-
-    monkeypatch.setenv("ALLOW_DEMO_PLAN_SWITCH", "false")
-    get_settings.cache_clear()
 
     resp = await client.post(
         "/api/auth/demo-plan",
