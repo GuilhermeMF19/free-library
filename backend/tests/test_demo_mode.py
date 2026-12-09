@@ -68,7 +68,7 @@ async def test_seed_demo_data_is_idempotent(
     assert first_summary["email"] == DEMO_PREMIUM_EMAIL
     assert first_summary["plan_tier"] == "premium"
     assert first_summary["books_count"] == 6
-    assert first_summary["shelves_count"] == 3
+    assert first_summary["shelves_count"] == 4
     assert second_summary["books_count"] == 6
     assert second_summary["books_created"] == 0
 
@@ -99,7 +99,7 @@ async def test_seed_demo_data_is_idempotent(
         select(Shelf).where(Shelf.library_id == demo_library.id)
     )
     shelves = list(shelves_res.scalars().all())
-    assert len(shelves) == 3
+    assert len(shelves) == 4
 
     books_res = await db_session_isolated.execute(
         select(Book).where(Book.library_id == demo_library.id)
@@ -180,7 +180,7 @@ async def test_demo_endpoints_allow_unauthenticated_read_and_hybrid_search(
     assert lib_resp.status_code == 200
     lib_data = lib_resp.json()
     assert lib_data["visibility"] == "public"
-    assert len(lib_data["shelves"]) == 3
+    assert len(lib_data["shelves"]) == 4
     assert len(lib_data["books"]) == 6
     assert "content_md" not in lib_data["books"][0]
 

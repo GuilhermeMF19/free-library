@@ -145,11 +145,12 @@ async def test_get_library_returns_theme_items_shelves_and_books_summary(
     assert data["room_items"][0]["slot_key"] == "wall_left_1"
     assert data["room_items"][0]["item_type"] == "bookcase"
 
-    assert len(data["shelves"]) == 3
+    assert len(data["shelves"]) == 4
     assert [s["name"] for s in data["shelves"]] == [
         "Estudos Gerais",
         "Tecnologia",
         "Referências",
+        "Anotações",
     ]
     assert data["shelves"][0]["book_count"] == 1
     assert data["shelves"][1]["book_count"] == 0
@@ -224,7 +225,7 @@ async def test_free_user_blocked_from_premium_theme_and_second_bookcase(
     )
     assert update_existing.status_code == 200
     assert update_existing.json()["room_items"][0]["style_variant"] == "minimal_oak"
-    assert len(update_existing.json()["shelves"]) == 3
+    assert len(update_existing.json()["shelves"]) == 4
 
     # Up to 2 decorative furniture items allowed for free users
     lamp = await client.put(
@@ -330,8 +331,8 @@ async def test_premium_user_can_add_up_to_4_bookcases_and_switch_themes(
     assert len(bookcases) == 4
     assert len(lib_data["room_items"]) == 7
 
-    # 3 shelves on initial wall_left_1 + 4 shelves on each of the 3 added bookcases = 15
-    assert len(lib_data["shelves"]) == 15
+    # 4 shelves on initial wall_left_1 + 4 shelves on each of the 3 added bookcases = 16
+    assert len(lib_data["shelves"]) == 16
     for added_bc in bookcases:
         if added_bc["slot_key"] != "wall_left_1":
             bc_shelves = [s for s in lib_data["shelves"] if s["room_item_id"] == added_bc["id"]]
@@ -410,7 +411,7 @@ async def test_deleting_bookcase_slot_with_books_returns_409_shelf_not_empty(
     del_ok = await client.delete("/api/library/slots/wall_right_1", headers=headers)
     assert del_ok.status_code == 200
     assert not any(i["slot_key"] == "wall_right_1" for i in del_ok.json()["room_items"])
-    assert len(del_ok.json()["shelves"]) == 3
+    assert len(del_ok.json()["shelves"]) == 4
 
 
 async def test_rename_shelf_updates_name_and_blocks_other_users(

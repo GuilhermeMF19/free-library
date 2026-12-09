@@ -56,7 +56,18 @@ def _extract_pdf_text(data: bytes) -> str:
             )
         pages_text: list[str] = []
         for page in reader.pages:
-            page_text = (page.extract_text() or "").replace("\x00", "").strip()
+            raw_text = (page.extract_text(extraction_mode="layout") or "").replace("\x00", "")
+            if not raw_text.strip():
+                raw_text = (page.extract_text() or "").replace("\x00", "")
+            cleaned_lines = [line.rstrip() for line in raw_text.splitlines()]
+            normalized_lines: list[str] = []
+            for line in cleaned_lines:
+                stripped = line.lstrip()
+                if stripped.startswith(("• ", "◦ ", "▪ ", "– ")):
+                    normalized_lines.append(f"- {stripped[2:]}")
+                else:
+                    normalized_lines.append(line)
+            page_text = "\n".join(normalized_lines).strip()
             if page_text:
                 pages_text.append(page_text)
     except ImportValidationError:
@@ -67,7 +78,7 @@ def _extract_pdf_text(data: bytes) -> str:
             detail="Invalid or corrupted PDF file",
         ) from exc
 
-    combined = "\n\n".join(pages_text).strip()
+    combined = "\n\n---\n\n".join(pages_text).strip()
     if not combined:
         raise ImportValidationError(
             status_code=422,

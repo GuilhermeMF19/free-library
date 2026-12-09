@@ -220,41 +220,34 @@ export function CustomizationDrawer({ open, onClose }: CustomizationDrawerProps)
                   const isSelected = activeSlot?.key === slot.key;
 
                   return (
-                    <button
+                    <div
                       key={slot.key}
-                      type="button"
-                      onClick={() => setSelectedSlotKey(slot.key)}
-                      className={`flex items-center justify-between rounded-xl border px-3 py-2 text-left text-xs transition ${
+                      className={`flex items-center justify-between rounded-xl border px-3 py-2 text-xs transition ${
                         isSelected
                           ? 'border-amber-500/60 bg-amber-500/10'
                           : 'border-zinc-800 bg-zinc-900/50 hover:border-zinc-700'
                       }`}
                     >
-                      <div>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedSlotKey(slot.key)}
+                        className="flex-1 text-left"
+                      >
                         <div className="font-medium text-zinc-100">{slot.name}</div>
                         <div className="text-[11px] text-zinc-400">
                           {itemCatalog ? itemCatalog.name : 'Espaço vazio'}
                         </div>
-                      </div>
-                      <span
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setCameraFocus(slot.key);
-                        }}
-                        role="button"
-                        tabIndex={0}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.stopPropagation();
-                            setCameraFocus(slot.key);
-                          }
-                        }}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCameraFocus(slot.key)}
                         title="Focar câmera neste espaço"
-                        className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-amber-300"
+                        aria-label={`Focar câmera em ${slot.name}`}
+                        className="ml-2 rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-amber-300"
                       >
                         <Eye className="h-3.5 w-3.5" />
-                      </span>
-                    </button>
+                      </button>
+                    </div>
                   );
                 })}
               </div>

@@ -1,27 +1,53 @@
+import { useEffect } from 'react';
 import { Crown, X } from 'lucide-react';
 import { useLibraryStore } from '../store/useLibraryStore';
 
-const RESOURCE_LABELS: Record<string, string> = {
-  books: 'livros',
-  bookcases: 'estantes',
-  shelves: 'prateleiras',
-  furniture_items: 'móveis decorativos',
-  themes: 'temas de ambiente',
+const RESOURCE_LABELS: Record<string, { singular: string; plural: string }> = {
+  books: { singular: 'livro', plural: 'livros' },
+  bookcases: { singular: 'estante', plural: 'estantes' },
+  shelves: { singular: 'prateleira', plural: 'prateleiras' },
+  furniture_items: { singular: 'móvel decorativo', plural: 'móveis decorativos' },
+  themes: { singular: 'tema de ambiente', plural: 'temas de ambiente' },
+};
+
+const PLAN_LABELS: Record<string, string> = {
+  free: 'Gratuito',
+  premium: 'Premium',
 };
 
 export function PlanLimitModal() {
   const planLimitModal = useLibraryStore((s) => s.planLimitModal);
   const clearPlanLimitModal = useLibraryStore((s) => s.clearPlanLimitModal);
 
+  useEffect(() => {
+    if (!planLimitModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        clearPlanLimitModal();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [planLimitModal, clearPlanLimitModal]);
+
   if (!planLimitModal) {
     return null;
   }
 
-  const resourceLabel =
-    RESOURCE_LABELS[planLimitModal.resource] ?? planLimitModal.resource;
+  const labelEntry = RESOURCE_LABELS[planLimitModal.resource];
+  const resourceLabel = labelEntry
+    ? planLimitModal.limit === 1
+      ? labelEntry.singular
+      : labelEntry.plural
+    : planLimitModal.resource;
+  const planLabel =
+    PLAN_LABELS[planLimitModal.current_plan] ?? planLimitModal.current_plan;
 
   return (
     <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) clearPlanLimitModal();
+      }}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
@@ -43,11 +69,10 @@ export function PlanLimitModal() {
           </div>
           <div>
             <h2 id="plan-limit-title" className="text-base font-semibold text-zinc-100">
-              Limite do Plano Gratuito Atingido
+              Limite do Plano {planLabel} Atingido
             </h2>
             <p className="text-xs text-zinc-400">
-              Plano atual:{' '}
-              <span className="uppercase text-zinc-200">{planLimitModal.current_plan}</span>
+              Plano atual: <span className="font-medium text-zinc-200">{planLabel}</span>
             </p>
           </div>
         </div>

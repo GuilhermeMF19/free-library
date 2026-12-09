@@ -46,6 +46,7 @@ _DEMO_SHELVES: tuple[str, ...] = (
     "Arquitetura & Sistemas",
     "Banco de Dados & Busca",
     "IA Aplicada & Engenharia",
+    "Notas & Referências",
 )
 
 _DEMO_BOOKS: tuple[_DemoBookSeed, ...] = (

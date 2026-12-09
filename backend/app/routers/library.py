@@ -154,9 +154,7 @@ async def _create_bookcase_shelves(
     max_shelves: int,
 ) -> None:
     """Validate shelf quota and create fixed shelves for a newly placed bookcase."""
-    shelves_to_create = (
-        3 if plan_tier == "free" else ITEM_CATALOG["bookcase"]["shelves_per_unit"]
-    )
+    shelves_to_create = ITEM_CATALOG["bookcase"]["shelves_per_unit"]
     existing_count_res = await db.execute(
         select(func.count(Shelf.id)).where(Shelf.library_id == library_id)
     )

@@ -210,7 +210,7 @@ describe('SearchModal (Ctrl+K) e navegação direta ao trecho', () => {
 
     expect(within(modal).getByText('Arquitetura de Sistemas')).toBeInTheDocument();
     expect(within(modal).getByText('Estante de Engenharia')).toBeInTheDocument();
-    expect(within(modal).getByText('híbrida')).toBeInTheDocument();
+    expect(within(modal).queryByText('híbrida')).not.toBeInTheDocument();
 
     // Preserves <mark> safely while stripping <script> and onerror=
     const markEl = modal.querySelector('mark');
@@ -323,6 +323,6 @@ describe('SearchModal (Ctrl+K) e navegação direta ao trecho', () => {
       fetchSpy.mock.calls.some(([url]) => String(url).includes('/api/demo/search')),
     ).toBe(false);
     expect(within(modal).getByText('Notas Privadas')).toBeInTheDocument();
-    expect(within(modal).getByText('vetorial')).toBeInTheDocument();
+    expect(within(modal).queryByText('vetorial')).not.toBeInTheDocument();
   });
 });

@@ -26,6 +26,15 @@ export function resolveBookTouchAction(
 
 const spineTextureCache = new Map<string, THREE.CanvasTexture>();
 
+function isLightColor(hex: string): boolean {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return false;
+  const r = Number.parseInt(clean.slice(0, 2), 16);
+  const g = Number.parseInt(clean.slice(2, 4), 16);
+  const b = Number.parseInt(clean.slice(4, 6), 16);
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.58;
+}
+
 function getSpineTexture(
   bookId: string,
   title: string,
@@ -33,13 +42,13 @@ function getSpineTexture(
   style: string,
 ): THREE.CanvasTexture | null {
   if (typeof document === 'undefined') return null;
-  const cacheKey = `${bookId}:${title}:${color}:${style}`;
+  const cacheKey = `${bookId}:${title}:${color}:${style}:v2`;
   const cached = spineTextureCache.get(cacheKey);
   if (cached) return cached;
 
   const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 512;
+  canvas.width = 160;
+  canvas.height = 640;
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
 
@@ -49,42 +58,58 @@ function getSpineTexture(
 
   // Subtle vertical shading along spine edges
   const grad = ctx.createLinearGradient(0, 0, canvas.width, 0);
-  grad.addColorStop(0, 'rgba(0,0,0,0.34)');
+  grad.addColorStop(0, 'rgba(0,0,0,0.30)');
   grad.addColorStop(0.22, 'rgba(255,255,255,0.08)');
   grad.addColorStop(0.78, 'rgba(0,0,0,0.04)');
-  grad.addColorStop(1, 'rgba(0,0,0,0.38)');
+  grad.addColorStop(1, 'rgba(0,0,0,0.34)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   const isClassic = style === 'classic' || style === 'leather';
-  const accentColor = isClassic ? '#d9b566' : '#e4e4e7';
+  const lightSpine = isLightColor(color);
+  const accentColor = lightSpine
+    ? '#3f2e18'
+    : isClassic
+      ? '#e2be6d'
+      : '#e4e4e7';
+  const textColor = lightSpine
+    ? '#18181b'
+    : isClassic
+      ? '#faecc8'
+      : '#fafafa';
 
   // Decorative top & bottom bands
   ctx.fillStyle = accentColor;
   if (isClassic) {
-    ctx.fillRect(10, 32, canvas.width - 20, 6);
-    ctx.fillRect(10, 46, canvas.width - 20, 3);
-    ctx.fillRect(10, canvas.height - 50, canvas.width - 20, 3);
-    ctx.fillRect(10, canvas.height - 38, canvas.width - 20, 6);
+    ctx.fillRect(12, 36, canvas.width - 24, 7);
+    ctx.fillRect(12, 52, canvas.width - 24, 3);
+    ctx.fillRect(12, canvas.height - 56, canvas.width - 24, 3);
+    ctx.fillRect(12, canvas.height - 42, canvas.width - 24, 7);
   } else {
-    ctx.fillRect(16, 40, canvas.width - 32, 3);
-    ctx.fillRect(16, canvas.height - 44, canvas.width - 32, 3);
+    ctx.fillRect(18, 44, canvas.width - 36, 4);
+    ctx.fillRect(18, canvas.height - 48, canvas.width - 36, 4);
   }
 
-  // Vertical title text
+  // Vertical title text with crisp shadow for readability at bookcase zoom
   ctx.save();
   ctx.translate(canvas.width / 2, canvas.height / 2);
   ctx.rotate(-Math.PI / 2);
-  ctx.fillStyle = isClassic ? '#f6e7c1' : '#f4f4f5';
-  ctx.font = isClassic ? '600 22px Georgia, serif' : '600 20px Inter, system-ui, sans-serif';
+  ctx.fillStyle = textColor;
+  ctx.shadowColor = lightSpine ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.75)';
+  ctx.shadowBlur = 4;
+  ctx.shadowOffsetY = 1;
+  ctx.font = isClassic
+    ? '700 28px Georgia, serif'
+    : '700 26px Inter, system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  const truncated = title.length > 26 ? `${title.slice(0, 24)}…` : title;
-  ctx.fillText(truncated, 0, 0, 360);
+  const truncated = title.length > 28 ? `${title.slice(0, 26)}…` : title;
+  ctx.fillText(truncated, 0, 0, 470);
   ctx.restore();
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
   texture.needsUpdate = true;
   spineTextureCache.set(cacheKey, texture);
   return texture;
