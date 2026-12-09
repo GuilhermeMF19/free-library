@@ -24,7 +24,7 @@ export function BookFlipReader({
   );
   const touchStartX = useRef<number | null>(null);
 
-  const charsPerPage = isDesktop ? 1150 : 750;
+  const charsPerPage = isDesktop ? 900 : 620;
   const pages = useMemo(
     () => paginateMarkdown(book.content_md, charsPerPage),
     [book.content_md, charsPerPage],

@@ -63,6 +63,9 @@
   color: #1c1917;
   line-height: 1.7;
   font-size: 0.95rem;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  max-width: 100%;
 }
 
 .book-prose h1 {
