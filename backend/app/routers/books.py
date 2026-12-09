@@ -31,6 +31,7 @@ from app.schemas import (
     BookUpdateRequest,
 )
 from app.services.importers import ImportValidationError, extract_document_content
+from app.services.text import build_portuguese_tsvector
 
 router = APIRouter(prefix="/api/books", tags=["books"])
 
@@ -56,7 +57,7 @@ async def _invoke_indexing_hook(
 
 def _build_search_tsv(title: str, content_md: str):
     """Build a PostgreSQL Portuguese full-text search vector expression."""
-    return func.to_tsvector("portuguese", f"{title} {content_md}")
+    return build_portuguese_tsvector(f"{title} {content_md}")
 
 
 async def _resolve_shelf(
