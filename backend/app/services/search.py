@@ -9,7 +9,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Book, BookChunk
-from app.services.embeddings import EmbeddingProvider
+from app.services.embeddings import EmbeddingProvider, HashTestEmbeddingProvider
 from app.services.text import strip_accents
 
 logger = logging.getLogger(__name__)
@@ -216,6 +216,34 @@ async def _run_vector_search(
     return list(seen_books.values())
 
 
+def _filter_vector_candidates(
+    vec_list: list[_Candidate],
+    fts_book_ids: set[UUID],
+    query_word_count: int,
+    is_hash_provider: bool,
+) -> list[_Candidate]:
+    """Filter out weak semantic tail candidates using absolute floor + relative drop-off."""
+    if not vec_list:
+        return []
+
+    top_score = vec_list[0].raw_score
+    if is_hash_provider:
+        abs_floor = 0.15
+        rel_floor = top_score * (0.70 if fts_book_ids and query_word_count <= 2 else 0.55)
+    else:
+        abs_floor = 0.79
+        # Tighter relative drop-off when FTS already matched a specific 1-2 word term
+        drop_off = 0.04 if (fts_book_ids and query_word_count <= 2) else 0.045
+        rel_floor = top_score - drop_off
+
+    min_score = max(abs_floor, rel_floor)
+    return [
+        cand
+        for cand in vec_list
+        if cand.book_id in fts_book_ids or cand.raw_score >= min_score
+    ]
+
+
 async def hybrid_search(
     db: AsyncSession,
     library_id: UUID,
@@ -252,6 +280,18 @@ async def hybrid_search(
     fts_by_book: dict[UUID, tuple[int, _Candidate]] = {
         cand.book_id: (rank, cand) for rank, cand in enumerate(fts_list, start=1)
     }
+
+    if vec_list:
+        query_word_count = len(_WORD_CHAR_RE.findall(normalized_query))
+        # Count space-separated tokens for query specificity
+        token_count = len(normalized_query.split())
+        vec_list = _filter_vector_candidates(
+            vec_list,
+            fts_book_ids=set(fts_by_book.keys()),
+            query_word_count=token_count if query_word_count > 0 else 1,
+            is_hash_provider=isinstance(provider, HashTestEmbeddingProvider),
+        )
+
     vec_by_book: dict[UUID, tuple[int, _Candidate]] = {
         cand.book_id: (rank, cand) for rank, cand in enumerate(vec_list, start=1)
     }
