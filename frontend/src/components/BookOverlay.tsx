@@ -8,6 +8,7 @@ import { BookPdfView } from './BookPdfView';
 type OverlayTab = 'read' | 'edit' | 'pdf';
 
 export function BookOverlay() {
+  const mode = useLibraryStore((s) => s.mode);
   const activeBook = useLibraryStore((s) => s.activeBook);
   const targetPageSnippet = useLibraryStore((s) => s.targetPageSnippet);
   const library = useLibraryStore((s) => s.library);
@@ -15,12 +16,19 @@ export function BookOverlay() {
   const setActiveBook = useLibraryStore((s) => s.setActiveBook);
 
   const [activeTab, setActiveTab] = useState<OverlayTab>('read');
+  const isReadOnly = mode === 'shared_readonly';
 
   useEffect(() => {
     if (activeBook?.id) {
       setActiveTab('read');
     }
   }, [activeBook?.id]);
+
+  useEffect(() => {
+    if (isReadOnly && activeTab === 'edit') {
+      setActiveTab('read');
+    }
+  }, [isReadOnly, activeTab]);
 
   useEffect(() => {
     if (!activeBook) return;
@@ -95,20 +103,22 @@ export function BookOverlay() {
                 <BookOpen className="h-3.5 w-3.5" />
                 Ler
               </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'edit'}
-                onClick={() => setActiveTab('edit')}
-                className={`inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium transition sm:flex-initial sm:px-3 ${
-                  activeTab === 'edit'
-                    ? 'bg-amber-500 text-zinc-950'
-                    : 'text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100'
-                }`}
-              >
-                <Pencil className="h-3.5 w-3.5" />
-                Editar
-              </button>
+              {!isReadOnly && (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'edit'}
+                  onClick={() => setActiveTab('edit')}
+                  className={`inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium transition sm:flex-initial sm:px-3 ${
+                    activeTab === 'edit'
+                      ? 'bg-amber-500 text-zinc-950'
+                      : 'text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100'
+                  }`}
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  Editar
+                </button>
+              )}
               <button
                 type="button"
                 role="tab"
@@ -143,7 +153,7 @@ export function BookOverlay() {
             <BookFlipReader
               book={activeBook}
               targetPageSnippet={targetPageSnippet}
-              onEditClick={() => setActiveTab('edit')}
+              onEditClick={isReadOnly ? undefined : () => setActiveTab('edit')}
             />
           )}
 

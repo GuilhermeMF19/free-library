@@ -3,7 +3,6 @@ import { EditorContent, useEditor } from '@tiptap/react';
 import {
   ChevronDown,
   ChevronUp,
-  Lock,
   Save,
   Trash2,
 } from 'lucide-react';
@@ -49,8 +48,9 @@ export function BookInlineEditor({
 }: BookInlineEditorProps) {
   const mode = useLibraryStore((s) => s.mode);
   const library = useLibraryStore((s) => s.library);
-  const setAuthModalOpen = useLibraryStore((s) => s.setAuthModalOpen);
   const setLibrary = useLibraryStore((s) => s.setLibrary);
+  const updateBookInMemory = useLibraryStore((s) => s.updateBookInMemory);
+  const deleteBookInMemory = useLibraryStore((s) => s.deleteBookInMemory);
 
   const [title, setTitle] = useState(book.title);
   const [shelfId, setShelfId] = useState(book.shelf_id);
@@ -111,16 +111,33 @@ export function BookInlineEditor({
   ]);
 
   const handleSave = async () => {
-    if (mode === 'demo') {
-      setAuthModalOpen(true);
-      return;
-    }
     if (!title.trim()) {
       setErrorMessage('O título do livro não pode ficar vazio.');
       return;
     }
 
     const latestContentMd = editor ? getEditorMarkdown(editor) : book.content_md;
+
+    if (mode === 'demo') {
+      setSaving(true);
+      setErrorMessage(null);
+      try {
+        const updated = await updateBookInMemory(book.id, {
+          title: title.trim(),
+          content_md: latestContentMd,
+          shelf_id: shelfId || undefined,
+          spine_color: spineColor,
+          spine_style: spineStyle,
+        });
+        if (updated) {
+          onSaved(updated);
+          setStatusMessage('Alterações temporárias aplicadas (somem ao recarregar).');
+        }
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
 
     setSaving(true);
     setErrorMessage(null);
@@ -152,7 +169,8 @@ export function BookInlineEditor({
 
   const handleDelete = async () => {
     if (mode === 'demo') {
-      setAuthModalOpen(true);
+      deleteBookInMemory(book.id);
+      onDeleted();
       return;
     }
 
@@ -173,24 +191,6 @@ export function BookInlineEditor({
 
   return (
     <div className="flex h-full flex-col gap-3 overflow-hidden">
-      {mode === 'demo' && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200">
-          <div className="flex items-center gap-2">
-            <Lock className="h-4 w-4 shrink-0 text-amber-400" />
-            <span>
-              Modo Demo: faça login ou crie uma conta para salvar edições ou excluir livros.
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setAuthModalOpen(true)}
-            className="rounded-lg bg-amber-500 px-3 py-1 text-xs font-semibold text-zinc-950 transition hover:bg-amber-400"
-          >
-            Entrar / Criar conta
-          </button>
-        </div>
-      )}
-
       {/* Collapsible Metadata bar */}
       <div className="rounded-xl border border-zinc-800 bg-zinc-900/70">
         <button
@@ -301,13 +301,7 @@ export function BookInlineEditor({
           {!confirmDelete ? (
             <button
               type="button"
-              onClick={() => {
-                if (mode === 'demo') {
-                  setAuthModalOpen(true);
-                  return;
-                }
-                setConfirmDelete(true);
-              }}
+              onClick={() => setConfirmDelete(true)}
               className="inline-flex items-center gap-1.5 rounded-xl border border-red-500/30 bg-red-950/30 px-3 py-2 text-xs font-medium text-red-300 transition hover:bg-red-950/60"
             >
               <Trash2 className="h-3.5 w-3.5" />

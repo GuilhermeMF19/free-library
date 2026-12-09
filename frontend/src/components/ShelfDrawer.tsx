@@ -184,6 +184,7 @@ export function ShelfDrawer({
   };
 
   const moveBookToShelf = async (bookId: string, targetShelfId: string) => {
+    if (mode === 'shared_readonly') return;
     const targetBook = library.books.find((b) => b.id === bookId);
     if (!targetBook || targetBook.shelf_id === targetShelfId) return;
 
@@ -192,6 +193,21 @@ export function ShelfDrawer({
     try {
       if (mode === 'authenticated') {
         await apiClient.updateBook(bookId, { shelf_id: targetShelfId });
+      } else if (mode === 'demo') {
+        const state = useLibraryStore.getState();
+        const cached = state.demoBooksById[bookId];
+        if (cached) {
+          useLibraryStore.setState({
+            demoBooksById: {
+              ...state.demoBooksById,
+              [bookId]: { ...cached, shelf_id: targetShelfId },
+            },
+            activeBook:
+              state.activeBook?.id === bookId
+                ? { ...state.activeBook, shelf_id: targetShelfId }
+                : state.activeBook,
+          });
+        }
       }
       const nextBooks = library.books.map((b) =>
         b.id === bookId ? { ...b, shelf_id: targetShelfId } : b,
@@ -345,47 +361,51 @@ export function ShelfDrawer({
 
                   {!isEditing && (
                     <div className="flex shrink-0 items-center gap-0.5">
-                      <button
-                        type="button"
-                        disabled={savingRename || shelf.position_index <= 0}
-                        onClick={() =>
-                          void reorderOrMoveShelf(
-                            shelf,
-                            shelf.room_item_id,
-                            shelf.position_index - 1,
-                          )
-                        }
-                        title="Subir prateleira"
-                        aria-label={`Subir ${shelf.name}`}
-                        className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 disabled:opacity-30"
-                      >
-                        <ArrowUp className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={savingRename || shelf.position_index >= 3}
-                        onClick={() =>
-                          void reorderOrMoveShelf(
-                            shelf,
-                            shelf.room_item_id,
-                            shelf.position_index + 1,
-                          )
-                        }
-                        title="Descer prateleira"
-                        aria-label={`Descer ${shelf.name}`}
-                        className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 disabled:opacity-30"
-                      >
-                        <ArrowDown className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => startEditing(shelf)}
-                        title="Renomear prateleira"
-                        aria-label={`Renomear ${shelf.name}`}
-                        className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </button>
+                      {mode !== 'shared_readonly' && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={savingRename || shelf.position_index <= 0}
+                            onClick={() =>
+                              void reorderOrMoveShelf(
+                                shelf,
+                                shelf.room_item_id,
+                                shelf.position_index - 1,
+                              )
+                            }
+                            title="Subir prateleira"
+                            aria-label={`Subir ${shelf.name}`}
+                            className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 disabled:opacity-30"
+                          >
+                            <ArrowUp className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={savingRename || shelf.position_index >= 3}
+                            onClick={() =>
+                              void reorderOrMoveShelf(
+                                shelf,
+                                shelf.room_item_id,
+                                shelf.position_index + 1,
+                              )
+                            }
+                            title="Descer prateleira"
+                            aria-label={`Descer ${shelf.name}`}
+                            className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 disabled:opacity-30"
+                          >
+                            <ArrowDown className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => startEditing(shelf)}
+                            title="Renomear prateleira"
+                            aria-label={`Renomear ${shelf.name}`}
+                            className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                        </>
+                      )}
                       {roomItem && (
                         <button
                           type="button"
@@ -408,7 +428,7 @@ export function ShelfDrawer({
 
                 {isExpanded && (
                   <div className="border-t border-zinc-800/80 bg-zinc-950/60 px-3.5 py-2.5">
-                    {bookcases.length > 1 && (
+                    {mode !== 'shared_readonly' && bookcases.length > 1 && (
                       <div className="mb-2.5 flex items-center justify-between gap-2 rounded-lg border border-zinc-800/70 bg-zinc-900/40 px-2.5 py-1.5">
                         <span className="shrink-0 text-[11px] text-zinc-400">Estante:</span>
                         <CustomSelect
@@ -465,7 +485,7 @@ export function ShelfDrawer({
                                 Abrir
                               </button>
                             </div>
-                            {sortedShelves.length > 1 && (
+                            {mode !== 'shared_readonly' && sortedShelves.length > 1 && (
                               <div className="flex items-center gap-2 pl-4">
                                 <span className="shrink-0 text-[10px] text-zinc-500">
                                   Mover para:
@@ -491,7 +511,7 @@ export function ShelfDrawer({
                       </ul>
                     )}
 
-                    {onNewBook && (
+                    {mode !== 'shared_readonly' && onNewBook && (
                       <button
                         type="button"
                         onClick={() => onNewBook(shelf.id)}

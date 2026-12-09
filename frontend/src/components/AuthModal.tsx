@@ -1,10 +1,7 @@
 import { useState, type FormEvent } from 'react';
-import { BookOpen, KeyRound, Loader2, Sparkles, X } from 'lucide-react';
+import { BookOpen, KeyRound, Loader2, X } from 'lucide-react';
 import { ApiError } from '../api/client';
 import { useLibraryStore } from '../store/useLibraryStore';
-
-const EVALUATOR_EMAIL = 'demo-premium@biblioteca.local';
-const EVALUATOR_PASSWORD = 'BibliotecaDemo2026!';
 
 export function AuthModal() {
   const authModalOpen = useLibraryStore((s) => s.authModalOpen);
@@ -17,6 +14,7 @@ export function AuthModal() {
   const [libraryName, setLibraryName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
 
@@ -30,16 +28,13 @@ export function AuthModal() {
     setAuthModalOpen(false);
   };
 
-  const handleFillEvaluator = () => {
-    setTab('login');
-    setEmail(EVALUATOR_EMAIL);
-    setPassword(EVALUATOR_PASSWORD);
-    setLocalError(null);
-  };
-
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setLocalError(null);
+    if (tab === 'register' && password !== confirmPassword) {
+      setLocalError('As senhas não coincidem.');
+      return;
+    }
     setSubmitting(true);
     try {
       if (tab === 'login') {
@@ -48,6 +43,7 @@ export function AuthModal() {
         await register({
           email: email.trim(),
           password,
+          password_confirm: confirmPassword,
           name: name.trim(),
           library_name: libraryName.trim() || undefined,
         });
@@ -210,6 +206,28 @@ export function AuthModal() {
             />
           </div>
 
+          {tab === 'register' && (
+            <div>
+              <label
+                htmlFor="auth-password-confirm"
+                className="mb-1.5 block text-xs font-medium text-zinc-300"
+              >
+                Confirmar senha
+              </label>
+              <input
+                id="auth-password-confirm"
+                type="password"
+                required
+                minLength={6}
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Repita sua senha"
+                className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500/60 focus:outline-none"
+              />
+            </div>
+          )}
+
           {localError && (
             <div
               role="alert"
@@ -239,28 +257,6 @@ export function AuthModal() {
             )}
           </button>
         </form>
-
-        <div className="mt-5 rounded-xl border border-zinc-800/80 bg-zinc-900/50 p-3.5">
-          <div className="flex items-start justify-between gap-3">
-            <div className="space-y-1">
-              <p className="flex items-center gap-1.5 text-xs font-medium text-amber-300">
-                <Sparkles className="h-3.5 w-3.5" />
-                Conta avaliadora Premium
-              </p>
-              <p className="text-[11px] leading-relaxed text-zinc-400">
-                Use <span className="font-mono text-zinc-200">{EVALUATOR_EMAIL}</span>{' '}
-                para testar temas, múltiplas estantes e importação completa.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={handleFillEvaluator}
-              className="shrink-0 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-medium text-amber-300 transition hover:bg-amber-500/20"
-            >
-              Preencher
-            </button>
-          </div>
-        </div>
       </div>
     </div>
   );

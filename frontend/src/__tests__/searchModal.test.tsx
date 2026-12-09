@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../App';
 import { apiClient } from '../api/client';
@@ -168,7 +169,11 @@ describe('SearchModal (Ctrl+K) e navegação direta ao trecho', () => {
       throw new Error(`Unexpected fetch: ${url}`);
     });
 
-    render(<App />);
+    render(
+      <MemoryRouter>
+        <App />
+      </MemoryRouter>,
+    );
 
     await waitFor(() => {
       expect(useLibraryStore.getState().library).not.toBeNull();
@@ -246,7 +251,11 @@ describe('SearchModal (Ctrl+K) e navegação direta ao trecho', () => {
       throw new Error(`Unexpected fetch: ${url}`);
     });
 
-    render(<App />);
+    render(
+      <MemoryRouter>
+        <App />
+      </MemoryRouter>,
+    );
     await waitFor(() => {
       expect(useLibraryStore.getState().library).not.toBeNull();
     });
@@ -292,7 +301,11 @@ describe('SearchModal (Ctrl+K) e navegação direta ao trecho', () => {
       throw new Error(`Unexpected fetch: ${url}`);
     });
 
-    render(<App />);
+    render(
+      <MemoryRouter>
+        <App />
+      </MemoryRouter>,
+    );
 
     await waitFor(() => {
       expect(useLibraryStore.getState().mode).toBe('authenticated');

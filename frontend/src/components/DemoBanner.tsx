@@ -21,9 +21,9 @@ export function DemoBanner() {
           <Sparkles className="h-3.5 w-3.5" />
         </span>
         <p className="text-zinc-300">
-          <span className="font-medium text-zinc-100">Modo Demonstração:</span>{' '}
-          personalizações visuais são temporárias. Crie sua conta gratuita para salvar sua
-          própria biblioteca e importar livros.
+          <span className="font-medium text-zinc-100">Modo Visitante:</span>{' '}
+          suas alterações funcionam apenas nesta sessão e desaparecem ao recarregar a
+          página. Crie uma conta gratuita para salvar.
         </p>
       </div>
 

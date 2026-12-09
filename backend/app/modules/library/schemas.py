@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -55,7 +56,9 @@ class LibraryResponse(BaseModel):
     name: str
     room_theme: str
     lighting_preset: str
-    visibility: str
+    visibility: Literal["private", "unlisted", "public"]
+    public_slug: str | None = None
+    share_token: str | None = None
     room_items: list[RoomItemOut]
     shelves: list[ShelfOut]
     books: list[BookSummaryOut]
@@ -82,3 +85,11 @@ class ShelfRenameRequest(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=255)
     room_item_id: UUID | None = None
     position_index: int | None = Field(default=None, ge=0, le=15)
+
+
+class LibraryVisibilityUpdateRequest(BaseModel):
+    """Payload for updating library visibility, public slug, and share token."""
+
+    visibility: Literal["private", "unlisted", "public"]
+    public_slug: str | None = Field(default=None, max_length=80)
+    regenerate_share_token: bool = False

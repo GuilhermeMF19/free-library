@@ -11,6 +11,7 @@ from app.models import User
 from app.modules.library.schemas import (
     LibraryResponse,
     LibraryThemeUpdateRequest,
+    LibraryVisibilityUpdateRequest,
     RoomSlotUpsertRequest,
     ShelfOut,
     ShelfRenameRequest,
@@ -20,6 +21,7 @@ from app.modules.library.usecases import (
     delete_room_slot as delete_room_slot_uc,
     get_user_library,
     update_library_theme as update_library_theme_uc,
+    update_library_visibility as update_library_visibility_uc,
     update_shelf as update_shelf_uc,
     upsert_room_slot as upsert_room_slot_uc,
 )
@@ -52,6 +54,16 @@ async def update_library_theme(
 ) -> LibraryResponse:
     """Switch the library room theme and/or lighting preset respecting Freemium limits."""
     return await update_library_theme_uc(db, user=current_user, payload=payload)
+
+
+@router.patch("/api/library/visibility", response_model=LibraryResponse)
+async def update_library_visibility(
+    payload: LibraryVisibilityUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> LibraryResponse:
+    """Update library visibility (private/unlisted/public), slug, and share token."""
+    return await update_library_visibility_uc(db, user=current_user, payload=payload)
 
 
 @router.put("/api/library/slots/{slot_key}", response_model=LibraryResponse)

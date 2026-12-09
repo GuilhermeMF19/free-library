@@ -28,6 +28,7 @@ export interface TokenResponse {
 export interface RegisterPayload {
   email: string;
   password: string;
+  password_confirm?: string;
   name: string;
   library_name?: string | null;
 }
@@ -73,13 +74,17 @@ export interface BookDetailDTO extends BookSummaryDTO {
   content_md: string;
 }
 
+export type LibraryVisibility = 'private' | 'unlisted' | 'public';
+
 export interface LibraryPayload {
   id: string;
   user_id: string;
   name: string;
   room_theme: string;
   lighting_preset: string;
-  visibility: string;
+  visibility: LibraryVisibility;
+  public_slug?: string | null;
+  share_token?: string | null;
   room_items: RoomItemDTO[];
   shelves: ShelfDTO[];
   books: BookSummaryDTO[];
@@ -88,6 +93,12 @@ export interface LibraryPayload {
 export interface LibraryThemeUpdatePayload {
   room_theme?: string;
   lighting_preset?: string;
+}
+
+export interface LibraryVisibilityUpdatePayload {
+  visibility: LibraryVisibility;
+  public_slug?: string;
+  regenerate_share_token?: boolean;
 }
 
 export interface RoomSlotUpsertPayload {

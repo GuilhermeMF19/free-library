@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from email_validator import EmailNotValidError, validate_email
-from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, model_validator
 
 from app.models import User
 from app.plans import get_plan_limits
@@ -77,8 +77,19 @@ class RegisterRequest(BaseModel):
 
     email: EmailStr
     password: str = Field(min_length=6, max_length=128)
+    password_confirm: str | None = Field(default=None, max_length=128)
     name: str = Field(min_length=1, max_length=255)
     library_name: str | None = Field(default=None, max_length=255)
+
+    @model_validator(mode="after")
+    def validate_password_confirm(self) -> "RegisterRequest":
+        """Ensure password_confirm matches password when provided."""
+        if (
+            self.password_confirm is not None
+            and self.password_confirm != self.password
+        ):
+            raise ValueError("As senhas não coincidem")
+        return self
 
 
 class LoginRequest(BaseModel):

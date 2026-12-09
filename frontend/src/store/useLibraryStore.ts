@@ -6,11 +6,14 @@ import {
   isShelfNotEmptyError,
 } from '../api/client';
 import type {
+  BookCreatePayload,
   BookDetailDTO,
   BookSummaryDTO,
+  BookUpdatePayload,
   CatalogPayload,
   LibraryPayload,
   LibraryThemeUpdatePayload,
+  LibraryVisibilityUpdatePayload,
   PlanLimitError,
   PlanTier,
   RegisterPayload,
@@ -20,10 +23,17 @@ import type {
   UserProfile,
 } from '../types/api';
 
-export type AppMode = 'demo' | 'authenticated';
+export type AppMode = 'demo' | 'authenticated' | 'shared_readonly';
+
+export interface SharedSource {
+  kind: 'slug' | 'token';
+  key: string;
+}
 
 export interface LibraryStoreState {
   mode: AppMode;
+  sharedSource: SharedSource | null;
+  demoBooksById: Record<string, BookDetailDTO>;
   user: UserProfile | null;
   library: LibraryPayload | null;
   catalog: CatalogPayload | null;
@@ -39,6 +49,16 @@ export interface LibraryStoreState {
 
   initialize: () => Promise<void>;
   loadDemoLibrary: () => Promise<void>;
+  loadSharedLibrary: (kind: 'slug' | 'token', key: string) => Promise<void>;
+  updateVisibility: (
+    payload: LibraryVisibilityUpdatePayload,
+  ) => Promise<LibraryPayload | null>;
+  createBookInMemory: (payload: BookCreatePayload) => BookDetailDTO | null;
+  updateBookInMemory: (
+    bookId: string,
+    payload: BookUpdatePayload,
+  ) => Promise<BookDetailDTO | null>;
+  deleteBookInMemory: (bookId: string) => void;
   login: (email: string, password: string) => Promise<void>;
   register: (payload: RegisterPayload) => Promise<void>;
   logout: () => Promise<void>;
@@ -81,6 +101,8 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
 
   return {
     mode: 'demo',
+    sharedSource: null,
+    demoBooksById: {},
     user: null,
     library: null,
     catalog: null,
@@ -95,7 +117,16 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
     error: null,
 
     initialize: async () => {
-      set({ loading: true, error: null });
+      set({
+        loading: true,
+        error: null,
+        sharedSource: null,
+        demoBooksById: {},
+        activeBook: null,
+        targetPageSnippet: null,
+        highlightedBook: null,
+        cameraFocus: 'overview',
+      });
       try {
         const catalogPromise = get().catalog
           ? Promise.resolve(get().catalog!)
@@ -111,6 +142,7 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
             ]);
             set({
               mode: 'authenticated',
+              sharedSource: null,
               catalog,
               user,
               library,
@@ -128,6 +160,8 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
         ]);
         set({
           mode: 'demo',
+          sharedSource: null,
+          demoBooksById: {},
           user: null,
           catalog,
           library: demoLibrary,
@@ -141,6 +175,166 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
       }
     },
 
+    loadSharedLibrary: async (kind, key) => {
+      set({
+        mode: 'shared_readonly',
+        sharedSource: { kind, key },
+        loading: true,
+        error: null,
+        activeBook: null,
+        targetPageSnippet: null,
+        planLimitModal: null,
+        authModalOpen: false,
+        cameraFocus: 'overview',
+      });
+      try {
+        const catalogPromise = get().catalog
+          ? Promise.resolve(get().catalog!)
+          : apiClient.getCatalog();
+        const libraryPromise =
+          kind === 'slug'
+            ? apiClient.getSharedLibraryBySlug(key)
+            : apiClient.getSharedLibraryByToken(key);
+        const [catalog, sharedLibrary] = await Promise.all([
+          catalogPromise,
+          libraryPromise,
+        ]);
+        set({
+          mode: 'shared_readonly',
+          sharedSource: { kind, key },
+          user: null,
+          catalog,
+          library: sharedLibrary,
+          loading: false,
+        });
+      } catch (err) {
+        set({
+          mode: 'shared_readonly',
+          sharedSource: { kind, key },
+          library: null,
+          loading: false,
+          error: getFriendlyErrorMessage(err),
+        });
+      }
+    },
+
+    updateVisibility: async (payload) => {
+      if (get().mode !== 'authenticated') return null;
+      const updated = await apiClient.updateLibraryVisibility(payload);
+      set({ library: updated, error: null });
+      return updated;
+    },
+
+    createBookInMemory: (payload) => {
+      const { library, demoBooksById } = get();
+      if (!library) return null;
+      const targetShelfId = payload.shelf_id ?? library.shelves[0]?.id ?? '';
+      if (!targetShelfId) return null;
+      const shelfBooks = library.books.filter((b) => b.shelf_id === targetShelfId);
+      const now = new Date().toISOString();
+      const id =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `demo-book-${Date.now()}`;
+      const detail: BookDetailDTO = {
+        id,
+        library_id: library.id,
+        shelf_id: targetShelfId,
+        position_on_shelf: payload.position_on_shelf ?? shelfBooks.length,
+        title: payload.title.trim(),
+        content_md: payload.content_md ?? '',
+        spine_color: payload.spine_color ?? '#6b2d26',
+        spine_style: payload.spine_style ?? 'classic',
+        source_type: 'manual',
+        visibility: payload.visibility ?? 'public',
+        embedding_status: 'ready',
+        created_at: now,
+        updated_at: now,
+      };
+      const { content_md: _content, library_id: _libId, ...summary } = detail;
+      set({
+        demoBooksById: { ...demoBooksById, [id]: detail },
+        library: {
+          ...library,
+          books: [...library.books, summary],
+          shelves: library.shelves.map((s) =>
+            s.id === targetShelfId ? { ...s, book_count: s.book_count + 1 } : s,
+          ),
+        },
+      });
+      return detail;
+    },
+
+    updateBookInMemory: async (bookId, payload) => {
+      const { library, demoBooksById } = get();
+      if (!library) return null;
+      let base = demoBooksById[bookId];
+      if (!base) {
+        try {
+          base = await apiClient.getDemoBook(bookId);
+        } catch {
+          const summary = library.books.find((b) => b.id === bookId);
+          if (!summary) return null;
+          base = { ...summary, library_id: library.id, content_md: '' };
+        }
+      }
+      const nextShelfId = payload.shelf_id ?? base.shelf_id;
+      const updated: BookDetailDTO = {
+        ...base,
+        title: payload.title !== undefined ? payload.title.trim() : base.title,
+        content_md:
+          payload.content_md !== undefined ? payload.content_md : base.content_md,
+        shelf_id: nextShelfId,
+        spine_color: payload.spine_color ?? base.spine_color,
+        spine_style: payload.spine_style ?? base.spine_style,
+        visibility: payload.visibility ?? base.visibility,
+        updated_at: new Date().toISOString(),
+      };
+      const { content_md: _content, library_id: _libId, ...summary } = updated;
+      const nextBooks = library.books.map((b) => (b.id === bookId ? summary : b));
+      const countByShelf = new Map<string, number>();
+      for (const b of nextBooks) {
+        countByShelf.set(b.shelf_id, (countByShelf.get(b.shelf_id) ?? 0) + 1);
+      }
+      set({
+        demoBooksById: { ...demoBooksById, [bookId]: updated },
+        activeBook:
+          get().activeBook?.id === bookId ? updated : get().activeBook,
+        library: {
+          ...library,
+          books: nextBooks,
+          shelves: library.shelves.map((s) => ({
+            ...s,
+            book_count: countByShelf.get(s.id) ?? 0,
+          })),
+        },
+      });
+      return updated;
+    },
+
+    deleteBookInMemory: (bookId) => {
+      const { library, demoBooksById } = get();
+      if (!library) return;
+      const target = library.books.find((b) => b.id === bookId);
+      const nextCache = { ...demoBooksById };
+      delete nextCache[bookId];
+      set({
+        demoBooksById: nextCache,
+        activeBook: get().activeBook?.id === bookId ? null : get().activeBook,
+        library: {
+          ...library,
+          books: library.books.filter((b) => b.id !== bookId),
+          shelves: target
+            ? library.shelves.map((s) =>
+                s.id === target.shelf_id
+                  ? { ...s, book_count: Math.max(0, s.book_count - 1) }
+                  : s,
+              )
+            : library.shelves,
+        },
+      });
+    },
+
     loadDemoLibrary: async () => {
       apiClient.clearTokens();
       set({ loading: true, error: null });
@@ -151,6 +345,8 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
         ]);
         set({
           mode: 'demo',
+          sharedSource: null,
+          demoBooksById: {},
           user: null,
           catalog,
           library: demoLibrary,
@@ -178,6 +374,8 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
         ]);
         set({
           mode: 'authenticated',
+          sharedSource: null,
+          demoBooksById: {},
           user: tokenRes.user,
           catalog,
           library,
@@ -206,6 +404,8 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
         ]);
         set({
           mode: 'authenticated',
+          sharedSource: null,
+          demoBooksById: {},
           user: tokenRes.user,
           catalog,
           library,
@@ -240,7 +440,7 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
 
     setTheme: async (payload) => {
       const { mode, library } = get();
-      if (!library) return;
+      if (!library || mode === 'shared_readonly') return;
 
       if (mode === 'demo') {
         set({
@@ -267,7 +467,7 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
 
     setSlotItem: async (slotKey, payload) => {
       const { mode, library } = get();
-      if (!library) return;
+      if (!library || mode === 'shared_readonly') return;
 
       if (mode === 'demo') {
         const existingIndex = library.room_items.findIndex(
@@ -314,7 +514,7 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
 
     removeSlotItem: async (slotKey) => {
       const { mode, library } = get();
-      if (!library) return;
+      if (!library || mode === 'shared_readonly') return;
 
       if (mode === 'demo') {
         const targetItem = library.room_items.find((item) => item.slot_key === slotKey);
@@ -359,13 +559,29 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
     },
 
     openBook: async (bookId, targetSnippet = null) => {
-      const { mode } = get();
+      const { mode, sharedSource, demoBooksById } = get();
+      if (mode === 'demo' && demoBooksById[bookId]) {
+        set({
+          activeBook: demoBooksById[bookId],
+          targetPageSnippet: targetSnippet,
+          loading: false,
+          error: null,
+        });
+        return;
+      }
       set({ loading: true, error: null });
       try {
-        const book =
-          mode === 'demo'
-            ? await apiClient.getDemoBook(bookId)
-            : await apiClient.getBook(bookId);
+        let book: BookDetailDTO;
+        if (mode === 'shared_readonly' && sharedSource) {
+          book =
+            sharedSource.kind === 'slug'
+              ? await apiClient.getSharedBookBySlug(sharedSource.key, bookId)
+              : await apiClient.getSharedBookByToken(sharedSource.key, bookId);
+        } else if (mode === 'demo') {
+          book = await apiClient.getDemoBook(bookId);
+        } else {
+          book = await apiClient.getBook(bookId);
+        }
         set({
           activeBook: book,
           targetPageSnippet: targetSnippet,
@@ -382,10 +598,58 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
     closeBook: () => set({ activeBook: null, targetPageSnippet: null }),
 
     search: async (query, limit = 12) => {
-      const { mode } = get();
-      return mode === 'demo'
-        ? apiClient.searchDemo(query, limit)
-        : apiClient.searchLibrary(query, limit);
+      const { mode, sharedSource, library, demoBooksById } = get();
+      if (mode === 'shared_readonly' && sharedSource) {
+        return sharedSource.kind === 'slug'
+          ? apiClient.searchSharedBySlug(sharedSource.key, query, limit)
+          : apiClient.searchSharedByToken(sharedSource.key, query, limit);
+      }
+      if (mode === 'demo') {
+        const res = await apiClient.searchDemo(query, limit);
+        const currentBookIds = new Set(library?.books.map((b) => b.id) ?? []);
+        const trimmed = query.trim().toLowerCase();
+        // Exclude backend hits for books that have been edited or created in memory
+        const filteredHits = res.hits.filter(
+          (hit) => currentBookIds.has(hit.book_id) && !(hit.book_id in demoBooksById),
+        );
+        if (trimmed) {
+          for (const book of Object.values(demoBooksById)) {
+            if (!currentBookIds.has(book.id)) continue;
+            const titleIdx = book.title.toLowerCase().indexOf(trimmed);
+            const contentIdx = book.content_md.toLowerCase().indexOf(trimmed);
+            if (titleIdx >= 0 || contentIdx >= 0) {
+              let highlight: string;
+              if (contentIdx >= 0) {
+                const start = Math.max(0, contentIdx - 50);
+                const end = Math.min(book.content_md.length, contentIdx + trimmed.length + 90);
+                const before = book.content_md.slice(start, contentIdx);
+                const matched = book.content_md.slice(contentIdx, contentIdx + trimmed.length);
+                const after = book.content_md.slice(contentIdx + trimmed.length, end);
+                highlight = `${start > 0 ? '...' : ''}${before}<mark>${matched}</mark>${after}${end < book.content_md.length ? '...' : ''}`;
+              } else {
+                highlight = book.content_md.slice(0, 140);
+              }
+              filteredHits.unshift({
+                book_id: book.id,
+                title: book.title,
+                shelf_id: book.shelf_id,
+                chunk_index: 0,
+                heading_context: null,
+                highlight,
+                score: 1,
+                match_type: 'fts',
+                embedding_status: book.embedding_status,
+              });
+            }
+          }
+        }
+        return {
+          query: res.query,
+          total: filteredHits.length,
+          hits: filteredHits.slice(0, limit),
+        };
+      }
+      return apiClient.searchLibrary(query, limit);
     },
 
     setActiveBook: (book, targetSnippet = null) =>

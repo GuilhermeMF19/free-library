@@ -16,7 +16,12 @@ from app.config import get_settings
 from app.database import engine, get_db
 from app.main import app
 from app.models import Book, BookChunk, Library, RoomItem, Shelf, User
-from app.seed import DEMO_PREMIUM_EMAIL, DEMO_PREMIUM_PASSWORD, seed_demo_data
+from app.seed import (
+    DEMO_PREMIUM_EMAIL,
+    DEMO_PREMIUM_PASSWORD,
+    DEMO_SANDBOX_EMAIL,
+    seed_demo_data,
+)
 from app.services.embeddings import HashTestEmbeddingProvider
 
 
@@ -65,21 +70,20 @@ async def test_seed_demo_data_is_idempotent(
     first_summary = await seed_demo_data(db_session_isolated, provider=provider)
     second_summary = await seed_demo_data(db_session_isolated, provider=provider)
 
-    assert first_summary["email"] == DEMO_PREMIUM_EMAIL
-    assert first_summary["plan_tier"] == "premium"
+    assert first_summary["email"] == DEMO_SANDBOX_EMAIL
+    assert first_summary["plan_tier"] == "free"
     assert first_summary["books_count"] == 6
     assert first_summary["shelves_count"] == 4
     assert second_summary["books_count"] == 6
     assert second_summary["books_created"] == 0
 
     users_res = await db_session_isolated.execute(
-        select(User).where(User.email == DEMO_PREMIUM_EMAIL)
+        select(User).where(User.email == DEMO_SANDBOX_EMAIL)
     )
     users = list(users_res.scalars().all())
     assert len(users) == 1
     demo_user = users[0]
-    assert demo_user.plan_tier == "premium"
-    assert verify_password(DEMO_PREMIUM_PASSWORD, demo_user.password_hash)
+    assert demo_user.plan_tier == "free"
 
     libs_res = await db_session_isolated.execute(
         select(Library).where(Library.user_id == demo_user.id)
@@ -106,7 +110,7 @@ async def test_seed_demo_data_is_idempotent(
     )
     books = list(books_res.scalars().all())
     assert len(books) == 6
-    assert len({book.shelf_id for book in books}) == 3
+    assert len({book.shelf_id for book in books}) == 4
 
     for book in books:
         assert book.embedding_status == "ready"
@@ -197,10 +201,10 @@ async def test_demo_endpoints_allow_unauthenticated_read_and_hybrid_search(
     assert leaked_book_resp.status_code == 404
 
     # 3. GET /api/demo/search?q=... without auth (hybrid + Portuguese accent handling)
-    search_resp = await client.get("/api/demo/search", params={"q": "pgvector indice"})
+    search_resp = await client.get("/api/demo/search", params={"q": "memoria sono"})
     assert search_resp.status_code == 200
     search_data = search_resp.json()
-    assert search_data["query"] == "pgvector indice"
+    assert search_data["query"] == "memoria sono"
     assert search_data["total"] >= 1
     hit_ids = {hit["book_id"] for hit in search_data["hits"]}
     assert priv_book_id not in hit_ids
@@ -239,17 +243,22 @@ async def test_demo_endpoints_reject_write_methods(
 async def test_evaluator_premium_account_can_login_and_access_premium_limits(
     client: AsyncClient,
     db_session_isolated: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The seeded evaluator account authenticates via /api/auth/login with premium plan limits."""
+    """When ADMIN_PASSWORD is configured, the admin account authenticates with premium limits."""
+    admin_email = f"admin-{uuid.uuid4().hex[:8]}@biblioteca.local"
+    admin_pass = "AdminTestPass2026!"
+    monkeypatch.setattr(seed_module, "ADMIN_EMAIL", admin_email)
+    monkeypatch.setattr(seed_module, "ADMIN_PASSWORD", admin_pass)
     await seed_demo_data(db_session_isolated, provider=HashTestEmbeddingProvider())
 
     login_resp = await client.post(
         "/api/auth/login",
-        json={"email": DEMO_PREMIUM_EMAIL, "password": DEMO_PREMIUM_PASSWORD},
+        json={"email": admin_email, "password": admin_pass},
     )
     assert login_resp.status_code == 200
     login_data = login_resp.json()
-    assert login_data["user"]["email"] == DEMO_PREMIUM_EMAIL
+    assert login_data["user"]["email"] == admin_email
     assert login_data["user"]["plan_tier"] == "premium"
     assert login_data["user"]["limits"]["max_books"] == 300
     assert login_data["user"]["limits"]["max_bookcases"] == 4
@@ -260,6 +269,21 @@ async def test_evaluator_premium_account_can_login_and_access_premium_limits(
     )
     assert me_resp.status_code == 200
     assert me_resp.json()["plan_tier"] == "premium"
+
+
+async def test_seed_skips_admin_when_password_not_configured(
+    db_session_isolated: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """_ensure_admin_user returns None and skips creation when ADMIN_PASSWORD is empty."""
+    admin_email = f"noadmin-{uuid.uuid4().hex[:8]}@biblioteca.local"
+    monkeypatch.setattr(seed_module, "ADMIN_EMAIL", admin_email)
+    monkeypatch.setattr(seed_module, "ADMIN_PASSWORD", "")
+
+    result = await seed_module._ensure_admin_user(db_session_isolated)
+    assert result is None
+    row = await db_session_isolated.execute(select(User).where(User.email == admin_email))
+    assert row.scalar_one_or_none() is None
 
 
 async def test_seed_cli_entrypoint_outputs_summary_json(
@@ -287,8 +311,8 @@ async def test_seed_cli_entrypoint_outputs_summary_json(
     await seed_module._run_cli()
     captured = capsys.readouterr()
     summary = json.loads(captured.out.strip())
-    assert summary["email"] == DEMO_PREMIUM_EMAIL
-    assert summary["plan_tier"] == "premium"
+    assert summary["email"] == DEMO_SANDBOX_EMAIL
+    assert summary["plan_tier"] == "free"
     assert summary["books_count"] == 6
     assert summary["books_indexed"] == 6
 
@@ -346,4 +370,29 @@ async def test_demo_endpoints_hide_private_books_inside_demo_library(
     hit_ids = {hit["book_id"] for hit in search_data["hits"]}
     assert str(private_book.id) not in hit_ids
     assert all(secret_token not in hit["highlight"] for hit in search_data["hits"])
+
+
+async def test_demo_library_contains_general_study_notes_not_programming(
+    client: AsyncClient,
+    db_session_isolated: AsyncSession,
+) -> None:
+    """Demo sandbox library uses general study notes (no IT/programming) and is isolated from admin."""
+    from app.seed import DEMO_SANDBOX_EMAIL
+
+    summary = await seed_demo_data(db_session_isolated, provider=HashTestEmbeddingProvider())
+    assert summary["email"] == DEMO_SANDBOX_EMAIL
+    assert summary["plan_tier"] == "free"
+
+    lib_resp = await client.get("/api/demo/library")
+    assert lib_resp.status_code == 200
+    books = lib_resp.json()["books"]
+    assert len(books) >= 5
+
+    forbidden_terms = ("fastapi", "postgresql", "sistemas distribuídos", "pgvector")
+    for book in books:
+        detail_resp = await client.get(f"/api/demo/books/{book['id']}")
+        assert detail_resp.status_code == 200
+        combined = f"{book['title']} {detail_resp.json()['content_md']}".lower()
+        for term in forbidden_terms:
+            assert term not in combined, f"Forbidden programming term '{term}' found in {book['title']}"
 

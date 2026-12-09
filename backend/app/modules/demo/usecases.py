@@ -10,7 +10,7 @@ from app.modules.books.schemas import BookDetailOut
 from app.modules.library.exceptions import LibraryNotFoundError
 from app.modules.library.schemas import LibraryResponse
 from app.modules.search.schemas import SearchResponse
-from app.seed import DEMO_PREMIUM_EMAIL
+from app.seed import DEMO_SANDBOX_EMAIL
 from app.services.embeddings import EmbeddingProvider
 from app.services.search import hybrid_search
 from app.modules.library.usecases import build_library_response
@@ -22,7 +22,7 @@ async def get_demo_library_row(db: AsyncSession) -> Library:
     primary_res = await db.execute(
         select(Library)
         .join(User, Library.user_id == User.id)
-        .where(User.email == DEMO_PREMIUM_EMAIL, Library.visibility == "public")
+        .where(User.email == DEMO_SANDBOX_EMAIL, Library.visibility == "public")
         .order_by(Library.created_at)
     )
     library = primary_res.scalars().first()
