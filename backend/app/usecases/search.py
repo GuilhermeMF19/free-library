@@ -2,7 +2,7 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.schemas import SearchHitOut, SearchResponse
+from app.modules.search.schemas import SearchHitOut, SearchResponse
 from app.services.embeddings import EmbeddingProvider
 from app.services.search import SearchHit, hybrid_search
 from app.usecases.library import get_user_library_row

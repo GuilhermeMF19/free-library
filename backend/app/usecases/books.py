@@ -10,12 +10,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import Settings
 from app.models import Book, Library, Shelf, User
 from app.plans import PlanLimitExceededError, get_plan_limits
-from app.schemas import (
+from app.modules.books.exceptions import BookNotFoundError, BookValidationError
+from app.modules.books.schemas import (
     BookCreateRequest,
     BookDetailOut,
-    BookSummaryOut,
     BookUpdateRequest,
 )
+from app.modules.library.schemas import BookSummaryOut
 from app.services.importers import ImportValidationError, extract_document_content
 from app.services.text import build_portuguese_tsvector
 from app.usecases.library import get_user_library_row
@@ -114,10 +115,7 @@ async def _get_owned_book(
     )
     book = result.scalar_one_or_none()
     if book is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Book not found",
-        )
+        raise BookNotFoundError()
     return book
 
 

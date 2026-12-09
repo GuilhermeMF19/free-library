@@ -14,7 +14,12 @@ from app.auth import (
 )
 from app.config import Settings
 from app.models import Library, RoomItem, Shelf, User
-from app.schemas import (
+from app.modules.auth.exceptions import (
+    DemoPlanSwitchDisabledError,
+    EmailAlreadyRegisteredError,
+    InvalidCredentialsError,
+)
+from app.modules.auth.schemas import (
     DemoPlanSwitchRequest,
     LoginRequest,
     RefreshRequest,
@@ -40,10 +45,7 @@ async def register_user(db: AsyncSession, payload: RegisterRequest) -> TokenResp
     email = payload.email.strip().lower()
     existing = await db.execute(select(User).where(User.email == email))
     if existing.scalar_one_or_none() is not None:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Email already registered",
-        )
+        raise EmailAlreadyRegisteredError()
 
     password_hash = await asyncio.to_thread(hash_password, payload.password)
     user = User(
@@ -58,10 +60,7 @@ async def register_user(db: AsyncSession, payload: RegisterRequest) -> TokenResp
         await db.flush()
     except IntegrityError as exc:
         await db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Email already registered",
-        ) from exc
+        raise EmailAlreadyRegisteredError() from exc
 
     library_name = (
         payload.library_name.strip()
@@ -113,10 +112,7 @@ async def login_user(db: AsyncSession, payload: LoginRequest) -> TokenResponse:
         verify_password, payload.password, user.password_hash
     )
     if not is_valid:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid email or password",
-        )
+        raise InvalidCredentialsError()
 
     return build_token_response(user)
 
@@ -146,10 +142,7 @@ async def switch_demo_plan(
 ) -> UserResponse:
     """Switch the authenticated user's plan tier when demo plan switching is enabled."""
     if not settings.allow_demo_plan_switch:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Demo plan switching is disabled",
-        )
+        raise DemoPlanSwitchDisabledError()
 
     current_user.plan_tier = payload.plan_tier
     await db.commit()

@@ -5,7 +5,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Book, Library, User
-from app.schemas import BookDetailOut, LibraryResponse, SearchResponse
+from app.modules.books.exceptions import BookNotFoundError
+from app.modules.books.schemas import BookDetailOut
+from app.modules.library.exceptions import LibraryNotFoundError
+from app.modules.library.schemas import LibraryResponse
+from app.modules.search.schemas import SearchResponse
 from app.seed import DEMO_PREMIUM_EMAIL
 from app.services.embeddings import EmbeddingProvider
 from app.services.search import hybrid_search
