@@ -326,6 +326,16 @@ class ApiClient {
     });
   }
 
+  async updateShelf(
+    shelfId: string,
+    payload: { name?: string; room_item_id?: string; position_index?: number },
+  ): Promise<ShelfDTO> {
+    return this.request<ShelfDTO>(`/api/shelves/${encodeURIComponent(shelfId)}`, {
+      method: 'PATCH',
+      body: payload,
+    });
+  }
+
   // Authenticated Books & Search
   async listBooks(shelfId?: string): Promise<BookSummaryDTO[]> {
     const query = shelfId ? `?${new URLSearchParams({ shelf_id: shelfId }).toString()}` : '';

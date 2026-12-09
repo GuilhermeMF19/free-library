@@ -182,9 +182,11 @@ class RoomSlotUpsertRequest(BaseModel):
 
 
 class ShelfRenameRequest(BaseModel):
-    """Payload for renaming an existing shelf."""
+    """Payload for renaming, reordering, or moving an existing shelf."""
 
-    name: str = Field(min_length=1, max_length=255)
+    name: str | None = Field(default=None, min_length=1, max_length=255)
+    room_item_id: UUID | None = None
+    position_index: int | None = Field(default=None, ge=0, le=15)
 
 
 class BookCreateRequest(BaseModel):

@@ -396,14 +396,7 @@ async def rename_shelf(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> ShelfOut:
-    """Rename a shelf owned by the authenticated user."""
-    clean_name = payload.name.strip()
-    if not clean_name:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="Shelf name cannot be empty",
-        )
-
+    """Rename, reorder, or move a shelf between bookcases for the authenticated user."""
     shelf_res = await db.execute(
         select(Shelf)
         .join(Library, Shelf.library_id == Library.id)
@@ -416,7 +409,55 @@ async def rename_shelf(
             detail="Shelf not found",
         )
 
-    shelf.name = clean_name
+    if payload.name is not None:
+        clean_name = payload.name.strip()
+        if not clean_name:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Shelf name cannot be empty",
+            )
+        shelf.name = clean_name
+
+    target_room_item_id = payload.room_item_id or shelf.room_item_id
+    target_position_index = (
+        payload.position_index
+        if payload.position_index is not None
+        else shelf.position_index
+    )
+
+    if (
+        target_room_item_id != shelf.room_item_id
+        or target_position_index != shelf.position_index
+    ):
+        target_item_res = await db.execute(
+            select(RoomItem).where(
+                RoomItem.id == target_room_item_id,
+                RoomItem.library_id == shelf.library_id,
+                RoomItem.item_type == "bookcase",
+            )
+        )
+        if target_item_res.scalar_one_or_none() is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Target bookcase not found",
+            )
+
+        occupant_res = await db.execute(
+            select(Shelf).where(
+                Shelf.library_id == shelf.library_id,
+                Shelf.room_item_id == target_room_item_id,
+                Shelf.position_index == target_position_index,
+                Shelf.id != shelf.id,
+            )
+        )
+        occupant = occupant_res.scalar_one_or_none()
+        if occupant is not None:
+            occupant.room_item_id = shelf.room_item_id
+            occupant.position_index = shelf.position_index
+
+        shelf.room_item_id = target_room_item_id
+        shelf.position_index = target_position_index
+
     await db.commit()
     await db.refresh(shelf)
 

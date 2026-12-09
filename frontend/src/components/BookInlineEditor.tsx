@@ -2,6 +2,8 @@ import { useMemo, useRef, useState } from 'react';
 import {
   Bold,
   CheckSquare,
+  ChevronDown,
+  ChevronUp,
   Code,
   Heading1,
   Heading2,
@@ -59,7 +61,8 @@ export function BookInlineEditor({
   const [spineColor, setSpineColor] = useState(book.spine_color || '#6b2d26');
   const [spineStyle, setSpineStyle] = useState(book.spine_style || 'classic');
   const [contentMd, setContentMd] = useState(book.content_md);
-  const [paneMode, setPaneMode] = useState<EditorPaneMode>('split');
+  const [paneMode, setPaneMode] = useState<EditorPaneMode>('edit');
+  const [detailsOpen, setDetailsOpen] = useState(false);
 
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -171,8 +174,23 @@ export function BookInlineEditor({
         </div>
       )}
 
-      {/* Metadata bar */}
-      <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-zinc-800 bg-zinc-900/70 p-3 md:grid-cols-12">
+      {/* Collapsible Metadata bar */}
+      <div className="rounded-xl border border-zinc-800 bg-zinc-900/70">
+        <button
+          type="button"
+          onClick={() => setDetailsOpen((prev) => !prev)}
+          className="flex w-full items-center justify-between px-3 py-2 text-left text-xs font-medium text-zinc-300 hover:text-zinc-100"
+        >
+          <span>Detalhes do livro (Título, Prateleira, Lombada)</span>
+          {detailsOpen ? (
+            <ChevronUp className="h-4 w-4 text-zinc-400" />
+          ) : (
+            <ChevronDown className="h-4 w-4 text-zinc-400" />
+          )}
+        </button>
+
+        {detailsOpen && (
+          <div className="grid grid-cols-1 gap-2.5 border-t border-zinc-800/80 p-3 md:grid-cols-12">
         <div className="md:col-span-5">
           <label className="mb-1 block text-[11px] font-medium text-zinc-400">
             Título
@@ -245,6 +263,8 @@ export function BookInlineEditor({
             />
           </div>
         </div>
+          </div>
+        )}
       </div>
 
       {/* Obsidian-style Markdown Toolbar */}

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  ArrowDown,
+  ArrowUp,
   BookOpen,
   Check,
   Eye,
@@ -83,6 +85,60 @@ export function ShelfDrawer({
   }
 
   const itemById = new Map(library.room_items.map((item) => [item.id, item]));
+
+  const bookcases = library.room_items.filter((i) => i.item_type === 'bookcase');
+
+  const reorderOrMoveShelf = async (
+    shelf: ShelfDTO,
+    targetRoomItemId: string,
+    targetPositionIndex: number,
+  ) => {
+    setSavingRename(true);
+    setRenameError(null);
+    try {
+      if (mode === 'authenticated') {
+        await apiClient.updateShelf(shelf.id, {
+          room_item_id: targetRoomItemId,
+          position_index: targetPositionIndex,
+        });
+        const refreshed = await apiClient.getMyLibrary();
+        setLibrary(refreshed);
+      } else {
+        const occupant = library.shelves.find(
+          (s) =>
+            s.room_item_id === targetRoomItemId &&
+            s.position_index === targetPositionIndex &&
+            s.id !== shelf.id,
+        );
+        setLibrary({
+          ...library,
+          shelves: library.shelves.map((s) => {
+            if (s.id === shelf.id) {
+              return {
+                ...s,
+                room_item_id: targetRoomItemId,
+                position_index: targetPositionIndex,
+              };
+            }
+            if (occupant && s.id === occupant.id) {
+              return {
+                ...s,
+                room_item_id: shelf.room_item_id,
+                position_index: shelf.position_index,
+              };
+            }
+            return s;
+          }),
+        });
+      }
+    } catch (err) {
+      setRenameError(
+        err instanceof Error ? err.message : 'Não foi possível reordenar a prateleira.',
+      );
+    } finally {
+      setSavingRename(false);
+    }
+  };
 
   const startEditing = (shelf: ShelfDTO) => {
     setEditingShelfId(shelf.id);
@@ -287,7 +343,39 @@ export function ShelfDrawer({
                   </div>
 
                   {!isEditing && (
-                    <div className="flex shrink-0 items-center gap-1">
+                    <div className="flex shrink-0 items-center gap-0.5">
+                      <button
+                        type="button"
+                        disabled={savingRename || shelf.position_index <= 0}
+                        onClick={() =>
+                          void reorderOrMoveShelf(
+                            shelf,
+                            shelf.room_item_id,
+                            shelf.position_index - 1,
+                          )
+                        }
+                        title="Subir prateleira"
+                        aria-label={`Subir ${shelf.name}`}
+                        className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 disabled:opacity-30"
+                      >
+                        <ArrowUp className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savingRename || shelf.position_index >= 3}
+                        onClick={() =>
+                          void reorderOrMoveShelf(
+                            shelf,
+                            shelf.room_item_id,
+                            shelf.position_index + 1,
+                          )
+                        }
+                        title="Descer prateleira"
+                        aria-label={`Descer ${shelf.name}`}
+                        className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 disabled:opacity-30"
+                      >
+                        <ArrowDown className="h-3.5 w-3.5" />
+                      </button>
                       <button
                         type="button"
                         onClick={() => startEditing(shelf)}
@@ -319,6 +407,34 @@ export function ShelfDrawer({
 
                 {isExpanded && (
                   <div className="border-t border-zinc-800/80 bg-zinc-950/60 px-3.5 py-2.5">
+                    {bookcases.length > 1 && (
+                      <div className="mb-2.5 flex items-center justify-between gap-2 rounded-lg border border-zinc-800/70 bg-zinc-900/40 px-2.5 py-1.5">
+                        <span className="text-[11px] text-zinc-400">Estante:</span>
+                        <select
+                          aria-label={`Escolher estante para ${shelf.name}`}
+                          value={shelf.room_item_id}
+                          disabled={savingRename}
+                          onChange={(e) =>
+                            void reorderOrMoveShelf(
+                              shelf,
+                              e.target.value,
+                              shelf.position_index,
+                            )
+                          }
+                          className="rounded-md border border-zinc-700 bg-zinc-950 px-2 py-1 text-[11px] text-zinc-200 focus:border-amber-500/60 focus:outline-none disabled:opacity-50"
+                        >
+                          {bookcases.map((bc) => {
+                            const label =
+                              catalog?.slots[bc.slot_key]?.name ?? bc.slot_key;
+                            return (
+                              <option key={bc.id} value={bc.id}>
+                                {label}
+                              </option>
+                            );
+                          })}
+                        </select>
+                      </div>
+                    )}
                     {shelfBooks.length === 0 ? (
                       <p className="py-2 text-center text-[11px] text-zinc-500">
                         Prateleira vazia.
