@@ -181,7 +181,13 @@ Somando os tetos (`~2,65 GB`), sobra cerca de `1,35 GB` para o sistema operacion
 
 ### Passo a passo de deploy
 
-1. Crie um arquivo `.env` na raiz do projeto (não versionado) com segredos reais:
+1. Copie `.env.example` para `.env` na raiz do projeto (não versionado) e preencha os segredos reais (`POSTGRES_PASSWORD` e `JWT_SECRET` são obrigatórios no `docker-compose.prod.yml`):
+
+```bash
+cp .env.example .env
+```
+
+Exemplo de variáveis em `.env`:
 
 ```env
 POSTGRES_USER=library

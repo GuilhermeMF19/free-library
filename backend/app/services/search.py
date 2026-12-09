@@ -59,6 +59,7 @@ async def _run_fts_search(
     library_id: UUID,
     query: str,
     candidate_limit: int,
+    exclude_private_books: bool = False,
 ) -> list[_Candidate]:
     """Run Portuguese full-text search across indexed chunks and book-level fallback."""
     tsq = func.websearch_to_tsquery("portuguese", query)
@@ -89,6 +90,7 @@ async def _run_fts_search(
         .where(
             Book.library_id == library_id,
             chunk_match,
+            *( [Book.visibility != "private"] if exclude_private_books else [] ),
         )
         .order_by(func.ts_rank_cd(BookChunk.content_tsv, tsq).desc())
         .limit(candidate_limit)
@@ -132,6 +134,7 @@ async def _run_fts_search(
         .where(
             Book.library_id == library_id,
             book_match,
+            *( [Book.visibility != "private"] if exclude_private_books else [] ),
         )
         .order_by(func.ts_rank_cd(Book.search_tsv, tsq).desc())
         .limit(candidate_limit)
@@ -163,6 +166,7 @@ async def _run_vector_search(
     query: str,
     provider: EmbeddingProvider,
     candidate_limit: int,
+    exclude_private_books: bool = False,
 ) -> list[_Candidate]:
     """Run pgvector cosine similarity search across ready book chunks."""
     try:
@@ -188,6 +192,7 @@ async def _run_vector_search(
             Book.library_id == library_id,
             Book.embedding_status == "ready",
             BookChunk.embedding.is_not(None),
+            *( [Book.visibility != "private"] if exclude_private_books else [] ),
         )
         .order_by(distance_expr.asc())
         .limit(candidate_limit)
@@ -217,6 +222,7 @@ async def hybrid_search(
     query: str,
     provider: EmbeddingProvider | None,
     limit: int = 12,
+    exclude_private_books: bool = False,
 ) -> list[SearchHit]:
     """Combine Portuguese FTS and pgvector cosine search via Reciprocal Rank Fusion (RRF)."""
     normalized_query = query.strip()
@@ -224,12 +230,23 @@ async def hybrid_search(
         return []
 
     candidate_limit = max(limit * 3, 20)
-    fts_list = await _run_fts_search(db, library_id, normalized_query, candidate_limit)
+    fts_list = await _run_fts_search(
+        db,
+        library_id,
+        normalized_query,
+        candidate_limit,
+        exclude_private_books=exclude_private_books,
+    )
 
     vec_list: list[_Candidate] = []
     if provider is not None:
         vec_list = await _run_vector_search(
-            db, library_id, normalized_query, provider, candidate_limit
+            db,
+            library_id,
+            normalized_query,
+            provider,
+            candidate_limit,
+            exclude_private_books=exclude_private_books,
         )
 
     fts_by_book: dict[UUID, tuple[int, _Candidate]] = {

@@ -5,7 +5,7 @@ services:
     command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-library}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-library}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${POSTGRES_DB:-library}
     volumes:
       - pgdata:/var/lib/postgresql/data
@@ -26,8 +26,8 @@ services:
       db:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-library}:${POSTGRES_PASSWORD:-library}@db:5432/${POSTGRES_DB:-library}
-      JWT_SECRET: ${JWT_SECRET:-change-this-jwt-secret-in-production}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-library}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-library}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-fastembed}
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-intfloat/multilingual-e5-small}
       ALLOW_DEMO_PLAN_SWITCH: ${ALLOW_DEMO_PLAN_SWITCH:-false}

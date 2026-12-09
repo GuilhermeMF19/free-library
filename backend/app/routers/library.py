@@ -4,6 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import load_only
 
 from app.auth import get_current_user
 from app.catalog import (
@@ -60,6 +61,7 @@ async def _get_user_library(db: AsyncSession, user_id: UUID) -> Library:
 async def _build_library_response(
     db: AsyncSession,
     library: Library,
+    exclude_private_books: bool = False,
 ) -> LibraryResponse:
     """Load room items, shelves, and book summaries for a library."""
     items_res = await db.execute(
@@ -76,10 +78,29 @@ async def _build_library_response(
     )
     shelves = list(shelves_res.scalars().all())
 
-    books_res = await db.execute(
+    books_stmt = (
         select(Book)
+        .options(
+            load_only(
+                Book.id,
+                Book.shelf_id,
+                Book.position_on_shelf,
+                Book.title,
+                Book.spine_color,
+                Book.spine_style,
+                Book.source_type,
+                Book.visibility,
+                Book.embedding_status,
+                Book.created_at,
+                Book.updated_at,
+            )
+        )
         .where(Book.library_id == library.id)
-        .order_by(Book.shelf_id, Book.position_on_shelf)
+    )
+    if exclude_private_books:
+        books_stmt = books_stmt.where(Book.visibility != "private")
+    books_res = await db.execute(
+        books_stmt.order_by(Book.shelf_id, Book.position_on_shelf)
     )
     books = list(books_res.scalars().all())
 

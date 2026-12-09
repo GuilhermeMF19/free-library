@@ -1,3 +1,4 @@
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -13,6 +14,8 @@ from app.routers.search import router as search_router
 from app.services.embeddings import get_embedding_provider
 from app.services.indexer import BookIndexer
 
+logger = logging.getLogger(__name__)
+
 
 @asynccontextmanager
 async def lifespan(application: FastAPI) -> AsyncIterator[None]:
@@ -22,6 +25,10 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     application.state.embedding_provider = provider
     application.state.enqueue_book_indexing = indexer.enqueue
     indexer.start()
+    try:
+        await indexer.enqueue_pending_books()
+    except Exception:
+        logger.exception("Failed to enqueue pending books on startup")
     try:
         yield
     finally:

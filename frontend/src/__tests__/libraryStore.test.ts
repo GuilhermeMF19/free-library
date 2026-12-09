@@ -344,4 +344,30 @@ describe('useLibraryStore', () => {
     expect(apiClient.getRefreshToken()).toBe('fresh-refresh');
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
+
+  it('does not set global store.error when login or register fails', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.endsWith('/api/auth/login') || url.endsWith('/api/auth/register')) {
+        return jsonResponse({ detail: 'Invalid credentials' }, 401);
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
+
+    await expect(
+      useLibraryStore.getState().login('bad@example.com', 'wrong'),
+    ).rejects.toThrow();
+    expect(useLibraryStore.getState().error).toBeNull();
+    expect(useLibraryStore.getState().loading).toBe(false);
+
+    await expect(
+      useLibraryStore.getState().register({
+        email: 'bad@example.com',
+        password: 'wrong',
+        name: 'Test',
+      }),
+    ).rejects.toThrow();
+    expect(useLibraryStore.getState().error).toBeNull();
+    expect(useLibraryStore.getState().loading).toBe(false);
+  });
 });

@@ -36,6 +36,19 @@ class BookIndexer:
         if self._task is None or self._task.done():
             self._task = asyncio.create_task(self._worker_loop(), name="book-indexer-worker")
 
+    async def enqueue_pending_books(self) -> int:
+        """Scan for books left in 'pending' status and enqueue them for indexing."""
+        async with self._session_factory() as db:
+            result = await db.execute(
+                select(Book.id)
+                .where(Book.embedding_status == "pending")
+                .order_by(Book.created_at)
+            )
+            pending_ids = list(result.scalars().all())
+        for book_id in pending_ids:
+            self.enqueue(book_id)
+        return len(pending_ids)
+
     async def stop(self) -> None:
         """Stop the background worker task gracefully."""
         if self._task is None:
@@ -60,23 +73,25 @@ class BookIndexer:
         if book is None:
             return False
 
-        await db.execute(delete(BookChunk).where(BookChunk.book_id == book_id))
-
         chunks = chunk_markdown(book.content_md)
+        embeddings: list[list[float]] = []
         if chunks:
             texts = [chunk.content for chunk in chunks]
             embeddings = await asyncio.to_thread(provider.embed_documents, texts)
-            for chunk, vector in zip(chunks, embeddings, strict=True):
-                db.add(
-                    BookChunk(
-                        book_id=book.id,
-                        chunk_index=chunk.chunk_index,
-                        heading_context=chunk.heading_context,
-                        content=chunk.content,
-                        content_tsv=build_portuguese_tsvector(chunk.content),
-                        embedding=vector,
-                    )
+
+        await db.execute(delete(BookChunk).where(BookChunk.book_id == book_id))
+
+        for chunk, vector in zip(chunks, embeddings, strict=True):
+            db.add(
+                BookChunk(
+                    book_id=book.id,
+                    chunk_index=chunk.chunk_index,
+                    heading_context=chunk.heading_context,
+                    content=chunk.content,
+                    content_tsv=build_portuguese_tsvector(chunk.content),
+                    embedding=vector,
                 )
+            )
 
         book.embedding_status = "ready"
         await db.commit()

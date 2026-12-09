@@ -46,7 +46,7 @@ async def get_demo_library(
 ) -> LibraryResponse:
     """Return the read-only public demo library with room items, shelves, and book summaries."""
     library = await _get_demo_library(db)
-    return await _build_library_response(db, library)
+    return await _build_library_response(db, library, exclude_private_books=True)
 
 
 @router.get("/books/{book_id}", response_model=BookDetailOut)
@@ -88,5 +88,6 @@ async def search_demo_library(
         query=q,
         provider=provider,
         limit=limit,
+        exclude_private_books=True,
     )
     return build_search_response(q, hits)

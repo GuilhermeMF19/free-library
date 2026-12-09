@@ -182,7 +182,6 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
       } catch (err) {
         set({
           loading: false,
-          error: getFriendlyErrorMessage(err),
         });
         throw err;
       }
@@ -211,7 +210,6 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
       } catch (err) {
         set({
           loading: false,
-          error: getFriendlyErrorMessage(err),
         });
         throw err;
       }
