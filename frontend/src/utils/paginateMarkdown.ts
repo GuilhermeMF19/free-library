@@ -87,6 +87,72 @@ function extractHeadingsFromMarkdown(md: string): PageHeading[] {
 }
 
 /**
+ * Split Markdown by explicit page break markers (`---`, `<!-- pagebreak -->`, `\f`)
+ * outside fenced code blocks, dropping empty sections.
+ */
+function splitByExplicitPageBreaks(md: string): string[] {
+  const lines = md.split(/\r?\n/);
+  const sections: string[] = [];
+  let current: string[] = [];
+  let fencePrefix: '```' | '~~~' | null = null;
+
+  const flush = () => {
+    const joined = current.join('\n').trim();
+    if (joined) {
+      sections.push(joined);
+    }
+    current = [];
+  };
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+
+    if (fencePrefix) {
+      current.push(line);
+      if (trimmed.startsWith(fencePrefix)) {
+        fencePrefix = null;
+      }
+      continue;
+    }
+
+    if (trimmed.startsWith('```')) {
+      fencePrefix = '```';
+      current.push(line);
+      continue;
+    }
+
+    if (trimmed.startsWith('~~~')) {
+      fencePrefix = '~~~';
+      current.push(line);
+      continue;
+    }
+
+    if (trimmed === '---' || /^<!--\s*pagebreak\s*-->$/i.test(trimmed)) {
+      flush();
+      continue;
+    }
+
+    if (line.includes('\f')) {
+      const parts = line.split('\f');
+      parts.forEach((part, idx) => {
+        if (part) {
+          current.push(part);
+        }
+        if (idx < parts.length - 1) {
+          flush();
+        }
+      });
+      continue;
+    }
+
+    current.push(line);
+  }
+
+  flush();
+  return sections;
+}
+
+/**
  * Split Markdown into logical blocks while keeping fenced code blocks intact.
  */
 function splitMarkdownBlocks(md: string): string[] {
@@ -148,28 +214,8 @@ function splitOversizedBlock(block: string, maxChars: number): string[] {
   return chunks;
 }
 
-/**
- * Paginate Markdown cleanly by blocks/headings into `BookPage[]`.
- */
-export function paginateMarkdown(
-  md: string,
-  charsPerPage: number = DEFAULT_CHARS_PER_PAGE,
-): BookPage[] {
-  const trimmed = (md ?? '').trim();
-  if (!trimmed) {
-    return [
-      {
-        pageNumber: 1,
-        markdown: '',
-        html: '',
-        plainText: '',
-        headings: [],
-      },
-    ];
-  }
-
-  const targetSize = Math.max(150, charsPerPage);
-  const rawBlocks = splitMarkdownBlocks(trimmed).flatMap((block) =>
+function paginateSection(sectionMd: string, targetSize: number): string[] {
+  const rawBlocks = splitMarkdownBlocks(sectionMd).flatMap((block) =>
     splitOversizedBlock(block, targetSize),
   );
 
@@ -199,6 +245,34 @@ export function paginateMarkdown(
   if (currentParts.length > 0) {
     pageMarkdowns.push(currentParts.join('\n\n'));
   }
+
+  return pageMarkdowns;
+}
+
+/**
+ * Paginate Markdown cleanly by explicit page breaks and blocks/headings into `BookPage[]`.
+ */
+export function paginateMarkdown(
+  md: string,
+  charsPerPage: number = DEFAULT_CHARS_PER_PAGE,
+): BookPage[] {
+  const trimmed = (md ?? '').trim();
+  const sections = trimmed ? splitByExplicitPageBreaks(trimmed) : [];
+
+  if (sections.length === 0) {
+    return [
+      {
+        pageNumber: 1,
+        markdown: '',
+        html: '',
+        plainText: '',
+        headings: [],
+      },
+    ];
+  }
+
+  const targetSize = Math.max(150, charsPerPage);
+  const pageMarkdowns = sections.flatMap((section) => paginateSection(section, targetSize));
 
   return pageMarkdowns.map((pageMd, index) => {
     const html = renderSafeMarkdown(pageMd);
