@@ -5,7 +5,7 @@ from app.auth import get_current_user
 from app.config import Settings, get_settings
 from app.database import get_db
 from app.models import User
-from app.schemas import (
+from app.modules.auth.schemas import (
     DemoPlanSwitchRequest,
     LoginRequest,
     RefreshRequest,

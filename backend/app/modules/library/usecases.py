@@ -5,7 +5,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import load_only
 
-from app.catalog import (
+from app.modules.library.catalog import (
     ITEM_CATALOG,
     LIGHTING_PRESETS,
     ROOM_SLOTS,
