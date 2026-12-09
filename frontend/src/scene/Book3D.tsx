@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Html } from '@react-three/drei';
 import { type ThreeEvent, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { useLibraryStore } from '../store/useLibraryStore';
 import type { PlacedBook } from './shelfPacking';
 
 export interface TouchActionResult {
@@ -134,9 +134,16 @@ export function Book3D({
   const groupRef = useRef<THREE.Group>(null);
   const lastPointerTypeRef = useRef<string | null>(null);
   const [hovered, setHovered] = useState(false);
+  const setHighlightedBook = useLibraryStore((s) => s.setHighlightedBook);
 
   const isTouchSelected = selectedTouchId === book.id;
   const isPulledOut = hovered || isTouchSelected;
+
+  useEffect(() => {
+    if (isTouchSelected) {
+      setHighlightedBook({ book, isTouch: true });
+    }
+  }, [isTouchSelected, book, setHighlightedBook]);
 
   const spineTex = useMemo(
     () => getSpineTexture(book.id, book.title, color, book.spine_style),
@@ -174,6 +181,7 @@ export function Book3D({
     e.stopPropagation();
     if (e.nativeEvent.pointerType === 'touch') return;
     setHovered(true);
+    setHighlightedBook({ book, isTouch: false });
     if (typeof document !== 'undefined') {
       document.body.style.cursor = 'pointer';
     }
@@ -183,6 +191,9 @@ export function Book3D({
     e.stopPropagation();
     if (e.nativeEvent.pointerType === 'touch') return;
     setHovered(false);
+    if (!isTouchSelected) {
+      setHighlightedBook(null);
+    }
     if (typeof document !== 'undefined') {
       document.body.style.cursor = 'auto';
     }
@@ -241,36 +252,19 @@ export function Book3D({
         </mesh>
       ))}
 
-      {/* Spine facing +Z */}
-      <mesh position={[0, 0, depth / 2 + 0.001]} castShadow receiveShadow>
-        <boxGeometry args={[thickness, height, 0.006]} />
+      {/* Spine facing +Z with subtle emissive map so shelf shadows never obscure the title */}
+      <mesh position={[0, 0, depth / 2 + 0.002]} castShadow receiveShadow>
+        <planeGeometry args={[thickness, height]} />
         <meshStandardMaterial
           map={spineTex}
+          emissiveMap={spineTex}
+          emissive="#ffffff"
+          emissiveIntensity={isPulledOut ? 0.48 : 0.28}
           color={spineTex ? '#ffffff' : color}
           roughness={0.54}
           metalness={0.08}
-          emissive={isPulledOut ? color : '#000000'}
-          emissiveIntensity={isPulledOut ? 0.22 : 0}
         />
       </mesh>
-
-      {isPulledOut && (
-        <Html
-          position={[0, height / 2 + 0.12, depth / 2 + 0.02]}
-          center
-          zIndexRange={[10, 0]}
-          style={{ pointerEvents: 'none' }}
-        >
-          <div className="w-max max-w-[220px] rounded-lg border border-amber-500/50 bg-zinc-950/95 px-3 py-1.5 text-center text-xs leading-snug font-medium text-zinc-100 shadow-2xl backdrop-blur-md">
-            <span>{book.title}</span>
-            {isTouchSelected && (
-              <span className="mt-0.5 block text-[10px] font-normal text-amber-400">
-                Toque novamente para abrir
-              </span>
-            )}
-          </div>
-        </Html>
-      )}
     </group>
   );
 }

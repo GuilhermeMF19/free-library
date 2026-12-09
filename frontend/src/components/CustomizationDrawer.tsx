@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Crown, Eye, Lock, Palette, Sofa, Sun, Trash2, X } from 'lucide-react';
 import { useLibraryStore } from '../store/useLibraryStore';
 import type { RoomItemDTO, RoomSlotDefinition } from '../types/api';
+import { CustomSelect } from './CustomSelect';
 
 interface CustomizationDrawerProps {
   open: boolean;
@@ -395,34 +396,30 @@ function SlotEditor({
             <label className="block text-[11px] font-medium text-zinc-400">
               Estilo
             </label>
-            <select
+            <CustomSelect
+              ariaLabel="Estilo"
               value={styleVariant}
-              onChange={(e) => setStyleVariant(e.target.value)}
-              className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 focus:border-amber-500 focus:outline-none"
-            >
-              {itemDef.styles.map((opt) => (
-                <option key={opt.key} value={opt.key}>
-                  {opt.name}
-                </option>
-              ))}
-            </select>
+              options={itemDef.styles.map((opt) => ({
+                value: opt.key,
+                label: opt.name,
+              }))}
+              onChange={setStyleVariant}
+            />
           </div>
 
           <div className="space-y-1.5">
             <label className="block text-[11px] font-medium text-zinc-400">
               Acabamento
             </label>
-            <select
+            <CustomSelect
+              ariaLabel="Acabamento"
               value={finishVariant}
-              onChange={(e) => setFinishVariant(e.target.value)}
-              className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 focus:border-amber-500 focus:outline-none"
-            >
-              {itemDef.finishes.map((opt) => (
-                <option key={opt.key} value={opt.key}>
-                  {opt.name}
-                </option>
-              ))}
-            </select>
+              options={itemDef.finishes.map((opt) => ({
+                value: opt.key,
+                label: opt.name,
+              }))}
+              onChange={setFinishVariant}
+            />
           </div>
 
           <button

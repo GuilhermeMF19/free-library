@@ -19,6 +19,7 @@ import { apiClient, isPlanLimitError } from '../api/client';
 import { useLibraryStore } from '../store/useLibraryStore';
 import type { BookDetailDTO } from '../types/api';
 import { renderSafeMarkdown } from '../utils/paginateMarkdown';
+import { CustomSelect } from './CustomSelect';
 
 interface BookInlineEditorProps {
   book: BookDetailDTO;
@@ -207,34 +208,30 @@ export function BookInlineEditor({
           <label className="mb-1 block text-[11px] font-medium text-zinc-400">
             Prateleira
           </label>
-          <select
+          <CustomSelect
+            ariaLabel="Prateleira"
             value={shelfId}
-            onChange={(e) => setShelfId(e.target.value)}
-            className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-100 focus:border-amber-500 focus:outline-none"
-          >
-            {(library?.shelves ?? []).map((shelf) => (
-              <option key={shelf.id} value={shelf.id}>
-                {shelf.name}
-              </option>
-            ))}
-          </select>
+            options={(library?.shelves ?? []).map((shelf) => ({
+              value: shelf.id,
+              label: shelf.name,
+            }))}
+            onChange={setShelfId}
+          />
         </div>
 
         <div className="md:col-span-2">
           <label className="mb-1 block text-[11px] font-medium text-zinc-400">
             Estilo da lombada
           </label>
-          <select
+          <CustomSelect
+            ariaLabel="Estilo da lombada"
             value={spineStyle}
-            onChange={(e) => setSpineStyle(e.target.value)}
-            className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-100 focus:border-amber-500 focus:outline-none"
-          >
-            {SPINE_STYLES.map((style) => (
-              <option key={style.key} value={style.key}>
-                {style.label}
-              </option>
-            ))}
-          </select>
+            options={SPINE_STYLES.map((style) => ({
+              value: style.key,
+              label: style.label,
+            }))}
+            onChange={setSpineStyle}
+          />
         </div>
 
         <div className="md:col-span-2">
