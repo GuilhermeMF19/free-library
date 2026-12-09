@@ -444,52 +444,57 @@ export function ShelfDrawer({
                         {shelfBooks.map((book, idx) => (
                           <li
                             key={book.id}
-                            className="flex items-center justify-between gap-2 rounded-lg border border-zinc-800/70 bg-zinc-900/60 px-2.5 py-1.5"
+                            className="flex flex-col gap-1.5 rounded-lg border border-zinc-800/70 bg-zinc-900/60 px-2.5 py-2"
                           >
-                            <div className="flex min-w-0 items-center gap-2">
-                              <span
-                                className="h-3.5 w-2 shrink-0 rounded-xs"
-                                style={{ backgroundColor: book.spine_color }}
-                              />
-                              <span className="truncate text-xs text-zinc-200">
-                                {book.title}
-                              </span>
-                              {idx >= MAX_VISIBLE_SPINES_PER_SHELF && (
-                                <span className="shrink-0 rounded bg-zinc-800 px-1.5 py-0.5 text-[9px] text-zinc-400">
-                                  gaveta
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex min-w-0 flex-1 items-start gap-2">
+                                <span
+                                  className="mt-1 h-3.5 w-2 shrink-0 rounded-xs"
+                                  style={{ backgroundColor: book.spine_color }}
+                                />
+                                <span className="line-clamp-2 text-xs leading-snug text-zinc-200">
+                                  {book.title}
                                 </span>
-                              )}
-                            </div>
-                              <div className="flex shrink-0 items-center gap-1.5">
-                                {sortedShelves.length > 1 && (
-                                  <select
-                                    aria-label={`Mover ${book.title} para outra prateleira`}
-                                    value={book.shelf_id}
-                                    disabled={movingBookId === book.id}
-                                    onChange={(e) =>
-                                      void moveBookToShelf(book.id, e.target.value)
-                                    }
-                                    className="max-w-[118px] rounded-md border border-zinc-700 bg-zinc-950 px-1.5 py-1 text-[10px] text-zinc-300 focus:border-amber-500/60 focus:outline-none disabled:opacity-50"
-                                  >
-                                    {sortedShelves.map((dest) => (
-                                      <option key={dest.id} value={dest.id}>
-                                        {dest.name}
-                                      </option>
-                                    ))}
-                                  </select>
+                                {idx >= MAX_VISIBLE_SPINES_PER_SHELF && (
+                                  <span className="shrink-0 rounded bg-zinc-800 px-1.5 py-0.5 text-[9px] text-zinc-400">
+                                    gaveta
+                                  </span>
                                 )}
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    void openBook(book.id);
-                                    onClose();
-                                  }}
-                                  className="inline-flex shrink-0 items-center gap-1 rounded-md bg-amber-500/15 px-2 py-1 text-[11px] font-medium text-amber-300 transition hover:bg-amber-500/25"
-                                >
-                                  <BookOpen className="h-3 w-3" />
-                                  Abrir
-                                </button>
                               </div>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  void openBook(book.id);
+                                  onClose();
+                                }}
+                                className="inline-flex shrink-0 items-center gap-1 rounded-md bg-amber-500/15 px-2.5 py-1 text-[11px] font-medium text-amber-300 transition hover:bg-amber-500/25"
+                              >
+                                <BookOpen className="h-3 w-3" />
+                                Abrir
+                              </button>
+                            </div>
+                            {sortedShelves.length > 1 && (
+                              <div className="flex items-center gap-2 pl-4">
+                                <span className="shrink-0 text-[10px] text-zinc-500">
+                                  Mover para:
+                                </span>
+                                <select
+                                  aria-label={`Mover ${book.title} para outra prateleira`}
+                                  value={book.shelf_id}
+                                  disabled={movingBookId === book.id}
+                                  onChange={(e) =>
+                                    void moveBookToShelf(book.id, e.target.value)
+                                  }
+                                  className="min-w-0 flex-1 rounded-md border border-zinc-700 bg-zinc-950 px-2 py-1 text-[11px] text-zinc-300 focus:border-amber-500/60 focus:outline-none disabled:opacity-50"
+                                >
+                                  {sortedShelves.map((dest) => (
+                                    <option key={dest.id} value={dest.id}>
+                                      {dest.name}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                            )}
                           </li>
                         ))}
                       </ul>

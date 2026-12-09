@@ -256,16 +256,17 @@ export function Book3D({
 
       {isPulledOut && (
         <Html
-          position={[0, height / 2 + 0.09, depth / 2 + 0.02]}
+          position={[0, height / 2 + 0.1, depth / 2 + 0.02]}
           center
-          distanceFactor={5}
+          zIndexRange={[10, 0]}
+          distanceFactor={4.5}
           style={{ pointerEvents: 'none' }}
         >
-          <div className="whitespace-nowrap rounded-lg border border-amber-500/40 bg-zinc-950/95 px-2.5 py-1 text-[11px] font-medium text-zinc-100 shadow-xl backdrop-blur-md">
-            <span>{book.title}</span>
+          <div className="max-w-[190px] rounded-lg border border-amber-500/40 bg-zinc-950/95 px-2.5 py-1 text-center text-[11px] leading-tight font-medium text-zinc-100 shadow-xl backdrop-blur-md">
+            <span className="line-clamp-2">{book.title}</span>
             {isTouchSelected && (
-              <span className="ml-1.5 text-[10px] text-amber-400">
-                · toque novamente para abrir
+              <span className="mt-0.5 block text-[10px] text-amber-400">
+                toque novamente para abrir
               </span>
             )}
           </div>

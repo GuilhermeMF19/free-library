@@ -20,6 +20,7 @@ export function CameraRig({ cameraFocus }: CameraRigProps) {
 
   const desiredPos = useRef(new THREE.Vector3(...getCameraPreset('overview').position));
   const desiredTarget = useRef(new THREE.Vector3(...getCameraPreset('overview').target));
+  const desiredZoom = useRef(1);
   const transitioning = useRef(false);
 
   const activePreset = getCameraPreset(cameraFocus);
@@ -30,6 +31,7 @@ export function CameraRig({ cameraFocus }: CameraRigProps) {
     const clamped = clampCameraZoom(preset.position, preset.target);
     desiredPos.current.set(...clamped.position);
     desiredTarget.current.set(...clamped.target);
+    desiredZoom.current = cameraFocus?.startsWith('wall_') ? 2.15 : 1;
     transitioning.current = true;
   }, [cameraFocus]);
 
@@ -41,13 +43,20 @@ export function CameraRig({ cameraFocus }: CameraRigProps) {
       const alpha = 1 - Math.exp(-6.5 * Math.min(delta, 0.1));
       camera.position.lerp(desiredPos.current, alpha);
       controls.target.lerp(desiredTarget.current, alpha);
+      if (Math.abs(camera.zoom - desiredZoom.current) > 0.005) {
+        camera.zoom = THREE.MathUtils.lerp(camera.zoom, desiredZoom.current, alpha);
+        camera.updateProjectionMatrix();
+      }
 
       if (
         camera.position.distanceTo(desiredPos.current) < 0.03 &&
-        controls.target.distanceTo(desiredTarget.current) < 0.02
+        controls.target.distanceTo(desiredTarget.current) < 0.02 &&
+        Math.abs(camera.zoom - desiredZoom.current) < 0.01
       ) {
         camera.position.copy(desiredPos.current);
         controls.target.copy(desiredTarget.current);
+        camera.zoom = desiredZoom.current;
+        camera.updateProjectionMatrix();
         transitioning.current = false;
       }
 
