@@ -1,3 +1,6 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
@@ -5,12 +8,34 @@ from app.plans import PlanLimitExceededError
 from app.routers.auth import router as auth_router
 from app.routers.books import router as books_router
 from app.routers.library import ShelfNotEmptyError, router as library_router
+from app.routers.search import router as search_router
+from app.services.embeddings import get_embedding_provider
+from app.services.indexer import BookIndexer
 
-app = FastAPI(title="Biblioteca Digital 3D API", version="0.1.0")
+
+@asynccontextmanager
+async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+    """Start and stop the sequential background book indexing worker."""
+    provider = get_embedding_provider()
+    indexer = BookIndexer(provider=provider)
+    application.state.embedding_provider = provider
+    application.state.enqueue_book_indexing = indexer.enqueue
+    indexer.start()
+    try:
+        yield
+    finally:
+        await indexer.stop()
+        application.state.enqueue_book_indexing = None
+        application.state.embedding_provider = None
+
+
+app = FastAPI(title="Biblioteca Digital 3D API", version="0.1.0", lifespan=lifespan)
 app.state.enqueue_book_indexing = None
+app.state.embedding_provider = None
 app.include_router(auth_router)
 app.include_router(library_router)
 app.include_router(books_router)
+app.include_router(search_router)
 
 
 @app.exception_handler(PlanLimitExceededError)
