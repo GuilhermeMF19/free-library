@@ -1,25 +1,18 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { EditorContent, useEditor } from '@tiptap/react';
 import {
-  Bold,
-  CheckSquare,
   ChevronDown,
   ChevronUp,
-  Code,
-  Heading1,
-  Heading2,
-  Italic,
-  Link2,
-  List,
   Lock,
-  Quote,
   Save,
   Trash2,
 } from 'lucide-react';
 import { apiClient, isPlanLimitError } from '../api/client';
 import { useLibraryStore } from '../store/useLibraryStore';
 import type { BookDetailDTO } from '../types/api';
-import { renderSafeMarkdown } from '../utils/paginateMarkdown';
 import { CustomSelect } from './CustomSelect';
+import { EditorToolbar } from './editor/EditorToolbar';
+import { createEditorExtensions, getEditorMarkdown } from './editor/markdownBridge';
 
 interface BookInlineEditorProps {
   book: BookDetailDTO;
@@ -45,8 +38,6 @@ const SPINE_STYLES = [
   { key: 'ornate', label: 'Ornamentado' },
 ];
 
-type EditorPaneMode = 'split' | 'edit' | 'preview';
-
 export function BookInlineEditor({
   book,
   onSaved,
@@ -62,7 +53,6 @@ export function BookInlineEditor({
   const [spineColor, setSpineColor] = useState(book.spine_color || '#6b2d26');
   const [spineStyle, setSpineStyle] = useState(book.spine_style || 'classic');
   const [contentMd, setContentMd] = useState(book.content_md);
-  const [paneMode, setPaneMode] = useState<EditorPaneMode>('edit');
   const [detailsOpen, setDetailsOpen] = useState(false);
 
   const [saving, setSaving] = useState(false);
@@ -71,30 +61,45 @@ export function BookInlineEditor({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const previewHtml = useMemo(() => renderSafeMarkdown(contentMd), [contentMd]);
+  const lastBookIdRef = useRef(book.id);
 
-  const insertMarkdown = (prefix: string, suffix = '', placeholder = 'texto') => {
-    const el = textareaRef.current;
-    if (!el) {
-      setContentMd((prev) => `${prev}${prev.endsWith('\n') || !prev ? '' : '\n'}${prefix}${placeholder}${suffix}`);
-      return;
+  const editor = useEditor({
+    extensions: createEditorExtensions('Comece a escrever seu livro aqui...'),
+    content: book.content_md,
+    editorProps: {
+      attributes: {
+        class: 'book-prose book-prose-dark min-h-full focus:outline-none',
+      },
+    },
+    onUpdate: ({ editor: activeEditor }) => {
+      setContentMd(getEditorMarkdown(activeEditor));
+    },
+  });
+
+  useEffect(() => {
+    if (lastBookIdRef.current !== book.id) {
+      lastBookIdRef.current = book.id;
+      setTitle(book.title);
+      setShelfId(book.shelf_id);
+      setSpineColor(book.spine_color || '#6b2d26');
+      setSpineStyle(book.spine_style || 'classic');
+      setContentMd(book.content_md);
+      setConfirmDelete(false);
+      setStatusMessage(null);
+      setErrorMessage(null);
+      if (editor) {
+        editor.commands.setContent(book.content_md);
+      }
     }
-
-    const start = el.selectionStart ?? contentMd.length;
-    const end = el.selectionEnd ?? contentMd.length;
-    const selected = contentMd.slice(start, end) || placeholder;
-    const nextValue =
-      contentMd.slice(0, start) + prefix + selected + suffix + contentMd.slice(end);
-    setContentMd(nextValue);
-
-    requestAnimationFrame(() => {
-      el.focus();
-      const cursorStart = start + prefix.length;
-      const cursorEnd = cursorStart + selected.length;
-      el.setSelectionRange(cursorStart, cursorEnd);
-    });
-  };
+  }, [
+    book.id,
+    book.title,
+    book.shelf_id,
+    book.spine_color,
+    book.spine_style,
+    book.content_md,
+    editor,
+  ]);
 
   const handleSave = async () => {
     if (mode === 'demo') {
@@ -106,13 +111,16 @@ export function BookInlineEditor({
       return;
     }
 
+    const latestContentMd = editor ? getEditorMarkdown(editor) : contentMd;
+    setContentMd(latestContentMd);
+
     setSaving(true);
     setErrorMessage(null);
     setStatusMessage(null);
     try {
       const updated = await apiClient.updateBook(book.id, {
         title: title.trim(),
-        content_md: contentMd,
+        content_md: latestContentMd,
         shelf_id: shelfId || undefined,
         spine_color: spineColor,
         spine_style: spineStyle,
@@ -192,200 +200,87 @@ export function BookInlineEditor({
 
         {detailsOpen && (
           <div className="grid grid-cols-1 gap-2.5 border-t border-zinc-800/80 p-3 md:grid-cols-12">
-        <div className="md:col-span-5">
-          <label className="mb-1 block text-[11px] font-medium text-zinc-400">
-            Título
-          </label>
-          <input
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 focus:border-amber-500 focus:outline-none"
-          />
-        </div>
-
-        <div className="md:col-span-3">
-          <label className="mb-1 block text-[11px] font-medium text-zinc-400">
-            Prateleira
-          </label>
-          <CustomSelect
-            ariaLabel="Prateleira"
-            value={shelfId}
-            options={(library?.shelves ?? []).map((shelf) => ({
-              value: shelf.id,
-              label: shelf.name,
-            }))}
-            onChange={setShelfId}
-          />
-        </div>
-
-        <div className="md:col-span-2">
-          <label className="mb-1 block text-[11px] font-medium text-zinc-400">
-            Estilo da lombada
-          </label>
-          <CustomSelect
-            ariaLabel="Estilo da lombada"
-            value={spineStyle}
-            options={SPINE_STYLES.map((style) => ({
-              value: style.key,
-              label: style.label,
-            }))}
-            onChange={setSpineStyle}
-          />
-        </div>
-
-        <div className="md:col-span-2">
-          <label className="mb-1 block text-[11px] font-medium text-zinc-400">
-            Cor da lombada
-          </label>
-          <div className="flex flex-wrap items-center gap-1 pt-0.5">
-            {SPINE_COLORS.slice(0, 5).map((hex) => (
-              <button
-                key={hex}
-                type="button"
-                aria-label={`Cor ${hex}`}
-                onClick={() => setSpineColor(hex)}
-                className={`h-5 w-5 rounded-full border transition ${
-                  spineColor === hex ? 'scale-110 border-amber-400' : 'border-zinc-700'
-                }`}
-                style={{ backgroundColor: hex }}
+            <div className="md:col-span-5">
+              <label className="mb-1 block text-[11px] font-medium text-zinc-400">
+                Título
+              </label>
+              <input
+                type="text"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 focus:border-amber-500 focus:outline-none"
               />
-            ))}
-            <input
-              type="color"
-              aria-label="Cor personalizada"
-              value={spineColor}
-              onChange={(e) => setSpineColor(e.target.value)}
-              className="h-5 w-6 cursor-pointer rounded border border-zinc-700 bg-transparent p-0"
-            />
-          </div>
-        </div>
+            </div>
+
+            <div className="md:col-span-3">
+              <label className="mb-1 block text-[11px] font-medium text-zinc-400">
+                Prateleira
+              </label>
+              <CustomSelect
+                ariaLabel="Prateleira"
+                value={shelfId}
+                options={(library?.shelves ?? []).map((shelf) => ({
+                  value: shelf.id,
+                  label: shelf.name,
+                }))}
+                onChange={setShelfId}
+              />
+            </div>
+
+            <div className="md:col-span-2">
+              <label className="mb-1 block text-[11px] font-medium text-zinc-400">
+                Estilo da lombada
+              </label>
+              <CustomSelect
+                ariaLabel="Estilo da lombada"
+                value={spineStyle}
+                options={SPINE_STYLES.map((style) => ({
+                  value: style.key,
+                  label: style.label,
+                }))}
+                onChange={setSpineStyle}
+              />
+            </div>
+
+            <div className="md:col-span-2">
+              <label className="mb-1 block text-[11px] font-medium text-zinc-400">
+                Cor da lombada
+              </label>
+              <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                {SPINE_COLORS.slice(0, 5).map((hex) => (
+                  <button
+                    key={hex}
+                    type="button"
+                    aria-label={`Cor ${hex}`}
+                    onClick={() => setSpineColor(hex)}
+                    className={`h-5 w-5 rounded-full border transition ${
+                      spineColor === hex ? 'scale-110 border-amber-400' : 'border-zinc-700'
+                    }`}
+                    style={{ backgroundColor: hex }}
+                  />
+                ))}
+                <input
+                  type="color"
+                  aria-label="Cor personalizada"
+                  value={spineColor}
+                  onChange={(e) => setSpineColor(e.target.value)}
+                  className="h-5 w-6 cursor-pointer rounded border border-zinc-700 bg-transparent p-0"
+                />
+              </div>
+            </div>
           </div>
         )}
       </div>
 
-      {/* Obsidian-style Markdown Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-900/80 px-2.5 py-1.5">
-        <div className="flex flex-wrap items-center gap-1">
-          <button
-            type="button"
-            title="Título H1"
-            onClick={() => insertMarkdown('# ', '', 'Título')}
-            className="rounded-lg p-1.5 text-zinc-300 hover:bg-zinc-800 hover:text-amber-300"
-          >
-            <Heading1 className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            title="Subtítulo H2"
-            onClick={() => insertMarkdown('## ', '', 'Subtítulo')}
-            className="rounded-lg p-1.5 text-zinc-300 hover:bg-zinc-800 hover:text-amber-300"
-          >
-            <Heading2 className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            title="Negrito"
-            onClick={() => insertMarkdown('**', '**', 'negrito')}
-            className="rounded-lg p-1.5 text-zinc-300 hover:bg-zinc-800 hover:text-amber-300"
-          >
-            <Bold className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            title="Itálico"
-            onClick={() => insertMarkdown('*', '*', 'itálico')}
-            className="rounded-lg p-1.5 text-zinc-300 hover:bg-zinc-800 hover:text-amber-300"
-          >
-            <Italic className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            title="Lista"
-            onClick={() => insertMarkdown('- ', '', 'Item da lista')}
-            className="rounded-lg p-1.5 text-zinc-300 hover:bg-zinc-800 hover:text-amber-300"
-          >
-            <List className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            title="Checklist"
-            onClick={() => insertMarkdown('- [ ] ', '', 'Tarefa')}
-            className="rounded-lg p-1.5 text-zinc-300 hover:bg-zinc-800 hover:text-amber-300"
-          >
-            <CheckSquare className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            title="Bloco de código"
-            onClick={() => insertMarkdown('```\n', '\n```', 'código')}
-            className="rounded-lg p-1.5 text-zinc-300 hover:bg-zinc-800 hover:text-amber-300"
-          >
-            <Code className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            title="Citação"
-            onClick={() => insertMarkdown('> ', '', 'Citação')}
-            className="rounded-lg p-1.5 text-zinc-300 hover:bg-zinc-800 hover:text-amber-300"
-          >
-            <Quote className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            title="Link"
-            onClick={() => insertMarkdown('[', '](https://)', 'texto do link')}
-            className="rounded-lg p-1.5 text-zinc-300 hover:bg-zinc-800 hover:text-amber-300"
-          >
-            <Link2 className="h-3.5 w-3.5" />
-          </button>
-        </div>
+      {/* Word/LibreOffice-style WYSIWYG Toolbar */}
+      <EditorToolbar editor={editor} />
 
-        <div className="flex items-center gap-1 rounded-lg bg-zinc-950 p-0.5 text-[11px]">
-          {(['edit', 'split', 'preview'] as EditorPaneMode[]).map((option) => (
-            <button
-              key={option}
-              type="button"
-              onClick={() => setPaneMode(option)}
-              className={`rounded-md px-2 py-1 font-medium transition ${
-                paneMode === option
-                  ? 'bg-amber-500/20 text-amber-300'
-                  : 'text-zinc-400 hover:text-zinc-200'
-              }`}
-            >
-              {option === 'edit' ? 'Editor' : option === 'split' ? 'Dividido' : 'Prévia'}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Editor + Live Preview */}
+      {/* Visual Rich-Text Editor */}
       <div
-        className={`grid flex-1 gap-3 overflow-hidden ${
-          paneMode === 'split' ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'
-        }`}
+        onClick={() => editor?.commands.focus()}
+        className="flex-1 cursor-text overflow-y-auto rounded-xl border border-zinc-800 bg-zinc-950/90 p-5 focus-within:border-amber-500/60"
       >
-        {paneMode !== 'preview' && (
-          <textarea
-            ref={textareaRef}
-            aria-label="Conteúdo Markdown"
-            value={contentMd}
-            onChange={(e) => setContentMd(e.target.value)}
-            placeholder="# Escreva em Markdown..."
-            className="h-full w-full resize-none rounded-xl border border-zinc-800 bg-zinc-950 p-4 font-mono text-xs leading-relaxed text-zinc-100 focus:border-amber-500 focus:outline-none"
-          />
-        )}
-
-        {paneMode !== 'edit' && (
-          <div className="h-full overflow-y-auto rounded-xl border border-zinc-800 bg-zinc-950/90 p-5">
-            <div
-              className="book-prose book-prose-dark"
-              dangerouslySetInnerHTML={{
-                __html: previewHtml || '<p class="text-zinc-500 italic">Prévia vazia.</p>',
-              }}
-            />
-          </div>
-        )}
+        <EditorContent editor={editor} className="h-full" />
       </div>
 
       {/* Footer Actions */}

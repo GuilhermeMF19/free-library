@@ -173,6 +173,111 @@
   color: #fbbf24;
 }
 
+/* TipTap WYSIWYG editor styles */
+.book-prose-dark .ProseMirror {
+  min-height: 100%;
+  outline: none;
+}
+
+.book-prose-dark .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: #71717a;
+  pointer-events: none;
+  height: 0;
+}
+
+.book-prose ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0.25rem;
+}
+
+.book-prose ul[data-type="taskList"] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+
+.book-prose ul[data-type="taskList"] li > label {
+  flex: 0 0 auto;
+  margin-top: 0.25rem;
+  user-select: none;
+}
+
+.book-prose ul[data-type="taskList"] li > label input[type="checkbox"] {
+  accent-color: #f59e0b;
+  cursor: pointer;
+}
+
+.book-prose ul[data-type="taskList"] li > div {
+  flex: 1 1 auto;
+}
+
+.book-prose table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0.85rem 0;
+  overflow: hidden;
+  table-layout: fixed;
+}
+
+.book-prose th,
+.book-prose td {
+  border: 1px solid #d6d3d1;
+  padding: 0.45rem 0.65rem;
+  vertical-align: top;
+  text-align: left;
+}
+
+.book-prose th {
+  background-color: #f5f0e6;
+  font-weight: 600;
+}
+
+.book-prose-dark th,
+.book-prose-dark td {
+  border-color: #3f3f46;
+}
+
+.book-prose-dark th {
+  background-color: #27272a;
+}
+
+.book-prose-dark [data-type="page-break"],
+.page-break-divider {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 1.5rem 0;
+  user-select: none;
+}
+
+.book-prose-dark [data-type="page-break"]::before,
+.page-break-divider::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  border-top: 1.5px dashed rgba(245, 158, 11, 0.45);
+}
+
+.page-break-divider .page-break-label {
+  position: relative;
+  z-index: 1;
+  background-color: #18181b;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-radius: 9999px;
+  padding: 0.15rem 0.75rem;
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #fbbf24;
+}
+
 /* Clean A4 print layout for Documento (PDF) mode */
 @media print {
   @page {
