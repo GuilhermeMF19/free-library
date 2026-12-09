@@ -3,6 +3,7 @@ import { OrbitControls } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
+import { useLibraryStore } from '../store/useLibraryStore';
 import {
   ROOM_BOUNDS,
   clampCameraZoom,
@@ -17,6 +18,8 @@ interface CameraRigProps {
 export function CameraRig({ cameraFocus }: CameraRigProps) {
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
   const { camera, size } = useThree();
+  const zoomMultiplier = useLibraryStore((s) => s.zoomMultiplier);
+  const setZoomMultiplier = useLibraryStore((s) => s.setZoomMultiplier);
 
   const desiredPos = useRef(new THREE.Vector3(...getCameraPreset('overview').position));
   const desiredTarget = useRef(new THREE.Vector3(...getCameraPreset('overview').target));
@@ -39,14 +42,19 @@ export function CameraRig({ cameraFocus }: CameraRigProps) {
         clamped.position[2] - clamped.target[2],
       );
       const visibleWidthAtZoom1 = 2 * dist * Math.tan(THREE.MathUtils.degToRad(19)) * aspect;
-      // Fit the 1.84m bookcase + margin without cutting off left/right books on portrait mobile
-      const idealZoom = visibleWidthAtZoom1 / 2.02;
-      desiredZoom.current = Math.min(2.6, Math.max(1.02, idealZoom));
+      const idealZoom = Math.min(2.4, Math.max(1.22, visibleWidthAtZoom1 / 1.92));
+      desiredZoom.current = idealZoom;
+      setZoomMultiplier(idealZoom);
     } else {
       desiredZoom.current = 1;
+      setZoomMultiplier(1);
     }
     transitioning.current = true;
-  }, [cameraFocus, size.width, size.height]);
+  }, [cameraFocus, size.width, size.height, setZoomMultiplier]);
+
+  useEffect(() => {
+    desiredZoom.current = zoomMultiplier;
+  }, [zoomMultiplier]);
 
   useFrame((_, delta) => {
     const controls = controlsRef.current;
@@ -81,6 +89,15 @@ export function CameraRig({ cameraFocus }: CameraRigProps) {
       controls.target.set(...clamped.target);
       controls.update();
       return;
+    }
+
+    if (Math.abs(camera.zoom - desiredZoom.current) > 0.005) {
+      camera.zoom = THREE.MathUtils.lerp(
+        camera.zoom,
+        desiredZoom.current,
+        1 - Math.exp(-8 * Math.min(delta, 0.1)),
+      );
+      camera.updateProjectionMatrix();
     }
 
     const clamped = clampCameraZoom(

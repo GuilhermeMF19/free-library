@@ -12,6 +12,8 @@ import {
   Upload,
   User,
   X,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import { apiClient, isPlanLimitError } from './api/client';
 import { AuthModal } from './components/AuthModal';
@@ -33,6 +35,8 @@ export function App() {
   const library = useLibraryStore((s) => s.library);
   const catalog = useLibraryStore((s) => s.catalog);
   const cameraFocus = useLibraryStore((s) => s.cameraFocus);
+  const zoomMultiplier = useLibraryStore((s) => s.zoomMultiplier);
+  const setZoomMultiplier = useLibraryStore((s) => s.setZoomMultiplier);
   const highlightedBook = useLibraryStore((s) => s.highlightedBook);
   const openBook = useLibraryStore((s) => s.openBook);
   const setHighlightedBook = useLibraryStore((s) => s.setHighlightedBook);
@@ -312,6 +316,29 @@ export function App() {
                       </span>
                     )}
                   </button>
+                  <div className="inline-flex items-center rounded-xl border border-zinc-700 bg-zinc-950/90 p-0.5 shadow-lg backdrop-blur-md">
+                    <button
+                      type="button"
+                      onClick={() => setZoomMultiplier(zoomMultiplier - 0.35)}
+                      disabled={zoomMultiplier <= 0.9}
+                      aria-label="Diminuir zoom"
+                      className="rounded-lg p-1.5 text-zinc-200 transition hover:bg-zinc-800 disabled:opacity-35"
+                    >
+                      <ZoomOut className="h-3.5 w-3.5" />
+                    </button>
+                    <span className="px-1.5 text-[11px] font-medium tabular-nums text-zinc-300">
+                      {zoomMultiplier.toFixed(1)}×
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setZoomMultiplier(zoomMultiplier + 0.35)}
+                      disabled={zoomMultiplier >= 3.45}
+                      aria-label="Aumentar zoom"
+                      className="rounded-lg p-1.5 text-zinc-200 transition hover:bg-zinc-800 disabled:opacity-35"
+                    >
+                      <ZoomIn className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                   {cameraFocus?.startsWith('wall_') && (
                     <button
                       type="button"

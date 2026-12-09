@@ -31,6 +31,7 @@ export interface LibraryStoreState {
   highlightedBook: { book: BookSummaryDTO; isTouch: boolean } | null;
   targetPageSnippet: string | null;
   cameraFocus: string | null;
+  zoomMultiplier: number;
   planLimitModal: PlanLimitError | null;
   authModalOpen: boolean;
   loading: boolean;
@@ -54,6 +55,7 @@ export interface LibraryStoreState {
   ) => void;
   setLibrary: (library: LibraryPayload | null) => void;
   setCameraFocus: (focus: string | null) => void;
+  setZoomMultiplier: (zoom: number) => void;
   setAuthModalOpen: (open: boolean) => void;
   clearPlanLimitModal: () => void;
   clearError: () => void;
@@ -86,6 +88,7 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
     highlightedBook: null,
     targetPageSnippet: null,
     cameraFocus: 'overview',
+    zoomMultiplier: 1,
     planLimitModal: null,
     authModalOpen: false,
     loading: false,
@@ -392,7 +395,14 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
 
     setLibrary: (library) => set({ library }),
 
-    setCameraFocus: (focus) => set({ cameraFocus: focus }),
+    setCameraFocus: (focus) =>
+      set({
+        cameraFocus: focus,
+        zoomMultiplier: focus === 'overview' || !focus ? 1 : get().zoomMultiplier,
+      }),
+
+    setZoomMultiplier: (zoom) =>
+      set({ zoomMultiplier: Math.min(3.5, Math.max(0.85, zoom)) }),
 
     setAuthModalOpen: (open) => set({ authModalOpen: open }),
 
