@@ -6,6 +6,7 @@ import type {
   CatalogPayload,
   LibraryPayload,
   LibraryThemeUpdatePayload,
+  LibraryVisibilityUpdatePayload,
   LoginPayload,
   PlanLimitError,
   PlanTier,
@@ -295,6 +296,68 @@ class ApiClient {
       method: 'PATCH',
       body: payload,
     });
+  }
+
+  async updateLibraryVisibility(
+    payload: LibraryVisibilityUpdatePayload,
+  ): Promise<LibraryPayload> {
+    return this.request<LibraryPayload>('/api/library/visibility', {
+      method: 'PATCH',
+      body: payload,
+    });
+  }
+
+  // Shared Read-Only (Public / Unlisted)
+  async getSharedLibraryBySlug(slug: string): Promise<LibraryPayload> {
+    return this.request<LibraryPayload>(
+      `/api/shared/slug/${encodeURIComponent(slug)}`,
+      { method: 'GET', auth: false },
+    );
+  }
+
+  async getSharedBookBySlug(slug: string, bookId: string): Promise<BookDetailDTO> {
+    return this.request<BookDetailDTO>(
+      `/api/shared/slug/${encodeURIComponent(slug)}/books/${encodeURIComponent(bookId)}`,
+      { method: 'GET', auth: false },
+    );
+  }
+
+  async searchSharedBySlug(
+    slug: string,
+    query: string,
+    limit = 12,
+  ): Promise<SearchResponseDTO> {
+    const params = new URLSearchParams({ q: query, limit: String(limit) });
+    return this.request<SearchResponseDTO>(
+      `/api/shared/slug/${encodeURIComponent(slug)}/search?${params.toString()}`,
+      { method: 'GET', auth: false },
+    );
+  }
+
+  async getSharedLibraryByToken(token: string): Promise<LibraryPayload> {
+    return this.request<LibraryPayload>(
+      `/api/shared/token/${encodeURIComponent(token)}`,
+      { method: 'GET', auth: false },
+    );
+  }
+
+  async getSharedBookByToken(token: string, bookId: string): Promise<BookDetailDTO> {
+    return this.request<BookDetailDTO>(
+      `/api/shared/token/${encodeURIComponent(token)}/books/${encodeURIComponent(bookId)}`,
+      { method: 'GET', auth: false },
+    );
+  }
+
+  async searchSharedByToken(
+    token: string,
+    query: string,
+    limit = 12,
+  ): Promise<SearchResponseDTO> {
+    const params = new URLSearchParams({ q: query, limit: String(limit) });
+    return this.request<SearchResponseDTO>(
+      `/api/shared/token/${encodeURIComponent(token)}/search?${params.toString()}`,
+      { method: 'GET', auth: false },
+    );
   }
 
   async upsertRoomSlot(

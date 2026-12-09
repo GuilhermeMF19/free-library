@@ -11,6 +11,7 @@ import type {
   CatalogPayload,
   LibraryPayload,
   LibraryThemeUpdatePayload,
+  LibraryVisibilityUpdatePayload,
   PlanLimitError,
   PlanTier,
   RegisterPayload,
@@ -20,10 +21,16 @@ import type {
   UserProfile,
 } from '../types/api';
 
-export type AppMode = 'demo' | 'authenticated';
+export type AppMode = 'demo' | 'authenticated' | 'shared_readonly';
+
+export interface SharedSource {
+  kind: 'slug' | 'token';
+  key: string;
+}
 
 export interface LibraryStoreState {
   mode: AppMode;
+  sharedSource: SharedSource | null;
   user: UserProfile | null;
   library: LibraryPayload | null;
   catalog: CatalogPayload | null;
@@ -39,6 +46,10 @@ export interface LibraryStoreState {
 
   initialize: () => Promise<void>;
   loadDemoLibrary: () => Promise<void>;
+  loadSharedLibrary: (kind: 'slug' | 'token', key: string) => Promise<void>;
+  updateVisibility: (
+    payload: LibraryVisibilityUpdatePayload,
+  ) => Promise<LibraryPayload | null>;
   login: (email: string, password: string) => Promise<void>;
   register: (payload: RegisterPayload) => Promise<void>;
   logout: () => Promise<void>;
@@ -81,6 +92,7 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
 
   return {
     mode: 'demo',
+    sharedSource: null,
     user: null,
     library: null,
     catalog: null,
@@ -95,7 +107,7 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
     error: null,
 
     initialize: async () => {
-      set({ loading: true, error: null });
+      set({ loading: true, error: null, sharedSource: null });
       try {
         const catalogPromise = get().catalog
           ? Promise.resolve(get().catalog!)
@@ -111,6 +123,7 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
             ]);
             set({
               mode: 'authenticated',
+              sharedSource: null,
               catalog,
               user,
               library,
@@ -128,6 +141,7 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
         ]);
         set({
           mode: 'demo',
+          sharedSource: null,
           user: null,
           catalog,
           library: demoLibrary,
@@ -139,6 +153,56 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
           error: getFriendlyErrorMessage(err),
         });
       }
+    },
+
+    loadSharedLibrary: async (kind, key) => {
+      set({
+        mode: 'shared_readonly',
+        sharedSource: { kind, key },
+        loading: true,
+        error: null,
+        activeBook: null,
+        targetPageSnippet: null,
+        planLimitModal: null,
+        authModalOpen: false,
+        cameraFocus: 'overview',
+      });
+      try {
+        const catalogPromise = get().catalog
+          ? Promise.resolve(get().catalog!)
+          : apiClient.getCatalog();
+        const libraryPromise =
+          kind === 'slug'
+            ? apiClient.getSharedLibraryBySlug(key)
+            : apiClient.getSharedLibraryByToken(key);
+        const [catalog, sharedLibrary] = await Promise.all([
+          catalogPromise,
+          libraryPromise,
+        ]);
+        set({
+          mode: 'shared_readonly',
+          sharedSource: { kind, key },
+          user: null,
+          catalog,
+          library: sharedLibrary,
+          loading: false,
+        });
+      } catch (err) {
+        set({
+          mode: 'shared_readonly',
+          sharedSource: { kind, key },
+          library: null,
+          loading: false,
+          error: getFriendlyErrorMessage(err),
+        });
+      }
+    },
+
+    updateVisibility: async (payload) => {
+      if (get().mode !== 'authenticated') return null;
+      const updated = await apiClient.updateLibraryVisibility(payload);
+      set({ library: updated, error: null });
+      return updated;
     },
 
     loadDemoLibrary: async () => {
@@ -240,7 +304,7 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
 
     setTheme: async (payload) => {
       const { mode, library } = get();
-      if (!library) return;
+      if (!library || mode === 'shared_readonly') return;
 
       if (mode === 'demo') {
         set({
@@ -267,7 +331,7 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
 
     setSlotItem: async (slotKey, payload) => {
       const { mode, library } = get();
-      if (!library) return;
+      if (!library || mode === 'shared_readonly') return;
 
       if (mode === 'demo') {
         const existingIndex = library.room_items.findIndex(
@@ -314,7 +378,7 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
 
     removeSlotItem: async (slotKey) => {
       const { mode, library } = get();
-      if (!library) return;
+      if (!library || mode === 'shared_readonly') return;
 
       if (mode === 'demo') {
         const targetItem = library.room_items.find((item) => item.slot_key === slotKey);
@@ -359,13 +423,20 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
     },
 
     openBook: async (bookId, targetSnippet = null) => {
-      const { mode } = get();
+      const { mode, sharedSource } = get();
       set({ loading: true, error: null });
       try {
-        const book =
-          mode === 'demo'
-            ? await apiClient.getDemoBook(bookId)
-            : await apiClient.getBook(bookId);
+        let book: BookDetailDTO;
+        if (mode === 'shared_readonly' && sharedSource) {
+          book =
+            sharedSource.kind === 'slug'
+              ? await apiClient.getSharedBookBySlug(sharedSource.key, bookId)
+              : await apiClient.getSharedBookByToken(sharedSource.key, bookId);
+        } else if (mode === 'demo') {
+          book = await apiClient.getDemoBook(bookId);
+        } else {
+          book = await apiClient.getBook(bookId);
+        }
         set({
           activeBook: book,
           targetPageSnippet: targetSnippet,
@@ -382,7 +453,12 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
     closeBook: () => set({ activeBook: null, targetPageSnippet: null }),
 
     search: async (query, limit = 12) => {
-      const { mode } = get();
+      const { mode, sharedSource } = get();
+      if (mode === 'shared_readonly' && sharedSource) {
+        return sharedSource.kind === 'slug'
+          ? apiClient.searchSharedBySlug(sharedSource.key, query, limit)
+          : apiClient.searchSharedByToken(sharedSource.key, query, limit);
+      }
       return mode === 'demo'
         ? apiClient.searchDemo(query, limit)
         : apiClient.searchLibrary(query, limit);

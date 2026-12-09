@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { useMatch, useNavigate } from 'react-router-dom';
 import {
+  ArrowLeft,
   BookOpen,
   Layers,
   LogIn,
@@ -8,6 +10,7 @@ import {
   Palette,
   Plus,
   Search,
+  Share2,
   SlidersHorizontal,
   Upload,
   User,
@@ -24,6 +27,7 @@ import { DemoBanner } from './components/DemoBanner';
 import { ImportBookModal } from './components/ImportBookModal';
 import { PlanLimitModal } from './components/PlanLimitModal';
 import { SearchModal } from './components/SearchModal';
+import { ShareModal } from './components/ShareModal';
 import { ShelfDrawer } from './components/ShelfDrawer';
 import { LibraryCanvas } from './scene/LibraryCanvas';
 import { getCameraPreset } from './scene/slotLayout';
@@ -40,6 +44,7 @@ export function App() {
   const loading = useLibraryStore((s) => s.loading);
   const error = useLibraryStore((s) => s.error);
   const initialize = useLibraryStore((s) => s.initialize);
+  const loadSharedLibrary = useLibraryStore((s) => s.loadSharedLibrary);
   const logout = useLibraryStore((s) => s.logout);
   const setTheme = useLibraryStore((s) => s.setTheme);
   const setLibrary = useLibraryStore((s) => s.setLibrary);
@@ -51,6 +56,14 @@ export function App() {
   const [customizerOpen, setCustomizerOpen] = useState(false);
   const [shelfDrawerOpen, setShelfDrawerOpen] = useState(false);
   const [shelfDrawerInitialId, setShelfDrawerInitialId] = useState<string | null>(null);
+  const [shareModalOpen, setShareModalOpen] = useState(false);
+
+  const navigate = useNavigate();
+  const slugMatch = useMatch('/b/:slug');
+  const tokenMatch = useMatch('/s/:token');
+  const sharedSlug = slugMatch?.params.slug;
+  const sharedToken = tokenMatch?.params.token;
+  const isSharedReadOnly = mode === 'shared_readonly';
 
   const [newBookModalOpen, setNewBookModalOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
@@ -62,8 +75,14 @@ export function App() {
   const [localNotice, setLocalNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    void initialize();
-  }, [initialize]);
+    if (sharedSlug) {
+      void loadSharedLibrary('slug', sharedSlug);
+    } else if (sharedToken) {
+      void loadSharedLibrary('token', sharedToken);
+    } else {
+      void initialize();
+    }
+  }, [sharedSlug, sharedToken, initialize, loadSharedLibrary]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -141,18 +160,22 @@ export function App() {
             <div className="flex items-center gap-2 text-[11px] text-zinc-400">
               <span
                 className={`inline-flex items-center rounded-full px-2 py-0.5 font-medium ${
-                  mode === 'demo'
-                    ? 'bg-zinc-800 text-zinc-300'
-                    : user?.plan_tier === 'premium'
-                      ? 'bg-amber-500/15 text-amber-300'
-                      : 'bg-emerald-500/15 text-emerald-300'
+                  isSharedReadOnly
+                    ? 'bg-sky-500/15 text-sky-300'
+                    : mode === 'demo'
+                      ? 'bg-zinc-800 text-zinc-300'
+                      : user?.plan_tier === 'premium'
+                        ? 'bg-amber-500/15 text-amber-300'
+                        : 'bg-emerald-500/15 text-emerald-300'
                 }`}
               >
-                {mode === 'demo'
-                  ? 'Modo Demo'
-                  : user?.plan_tier === 'premium'
-                    ? 'Plano Premium'
-                    : 'Plano Gratuito'}
+                {isSharedReadOnly
+                  ? 'Somente leitura'
+                  : mode === 'demo'
+                    ? 'Modo Demo'
+                    : user?.plan_tier === 'premium'
+                      ? 'Plano Premium'
+                      : 'Plano Gratuito'}
               </span>
               {currentTheme && <span>Tema: {currentTheme.name}</span>}
             </div>
@@ -173,8 +196,25 @@ export function App() {
             </kbd>
           </button>
 
-          {mode === 'authenticated' && user ? (
+          {isSharedReadOnly ? (
+            <button
+              type="button"
+              onClick={() => navigate('/')}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:bg-zinc-800"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Ir para minha biblioteca
+            </button>
+          ) : mode === 'authenticated' && user ? (
             <>
+              <button
+                type="button"
+                onClick={() => setShareModalOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-amber-500/50 hover:text-amber-200"
+              >
+                <Share2 className="h-3.5 w-3.5 text-amber-400" />
+                Compartilhar
+              </button>
               <div className="hidden items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-300 sm:flex">
                 <User className="h-3.5 w-3.5 text-zinc-400" />
                 <span>{user.name}</span>
@@ -204,9 +244,19 @@ export function App() {
       <main className="no-print relative flex-1 overflow-hidden bg-black">
         {/* Top floating notices */}
         <div className="pointer-events-none absolute inset-x-0 top-3 z-20 flex flex-col items-center gap-2 px-4">
-          <div className="pointer-events-auto w-full max-w-4xl">
-            <DemoBanner />
-          </div>
+          {!isSharedReadOnly && (
+            <div className="pointer-events-auto w-full max-w-4xl">
+              <DemoBanner />
+            </div>
+          )}
+
+          {isSharedReadOnly && library && (
+            <div className="pointer-events-auto flex w-full max-w-4xl items-center justify-between gap-3 rounded-xl border border-sky-500/30 bg-zinc-950/90 px-4 py-2 text-xs text-sky-200 backdrop-blur-md">
+              <span>
+                Visualizando <strong>{library.name}</strong> em modo somente leitura.
+              </span>
+            </div>
+          )}
 
           {error && (
             <div
@@ -326,17 +376,19 @@ export function App() {
                 </>
               )}
 
-              <button
-                type="button"
-                onClick={() => {
-                  setCustomizerOpen((prev) => !prev);
-                  setShelfDrawerOpen(false);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950/90 px-3 py-2 text-xs font-medium text-zinc-200 shadow-lg backdrop-blur-md transition hover:border-amber-500/50 hover:text-amber-200"
-              >
-                <SlidersHorizontal className="h-3.5 w-3.5 text-amber-400" />
-                Customizar
-              </button>
+              {!isSharedReadOnly && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCustomizerOpen((prev) => !prev);
+                    setShelfDrawerOpen(false);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950/90 px-3 py-2 text-xs font-medium text-zinc-200 shadow-lg backdrop-blur-md transition hover:border-amber-500/50 hover:text-amber-200"
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5 text-amber-400" />
+                  Customizar
+                </button>
+              )}
 
               <button
                 type="button"
@@ -351,26 +403,30 @@ export function App() {
                 Estantes
               </button>
 
-              <button
-                type="button"
-                onClick={() => handleOpenNewBook()}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950/90 px-3 py-2 text-xs font-medium text-zinc-200 shadow-lg backdrop-blur-md transition hover:border-amber-500/50 hover:text-amber-200"
-              >
-                <Plus className="h-3.5 w-3.5 text-amber-400" />
-                Novo Livro
-              </button>
+              {!isSharedReadOnly && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenNewBook()}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950/90 px-3 py-2 text-xs font-medium text-zinc-200 shadow-lg backdrop-blur-md transition hover:border-amber-500/50 hover:text-amber-200"
+                  >
+                    <Plus className="h-3.5 w-3.5 text-amber-400" />
+                    Novo Livro
+                  </button>
 
-              <button
-                type="button"
-                onClick={handleOpenImport}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950/90 px-3 py-2 text-xs font-medium text-zinc-200 shadow-lg backdrop-blur-md transition hover:border-amber-500/50 hover:text-amber-200"
-              >
-                <Upload className="h-3.5 w-3.5 text-amber-400" />
-                Importar
-              </button>
+                  <button
+                    type="button"
+                    onClick={handleOpenImport}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950/90 px-3 py-2 text-xs font-medium text-zinc-200 shadow-lg backdrop-blur-md transition hover:border-amber-500/50 hover:text-amber-200"
+                  >
+                    <Upload className="h-3.5 w-3.5 text-amber-400" />
+                    Importar
+                  </button>
+                </>
+              )}
             </div>
 
-            {themesList.length > 0 && (
+            {!isSharedReadOnly && themesList.length > 0 && (
               <div
                 className={`pointer-events-auto ml-auto flex-wrap items-center gap-1.5 rounded-2xl border border-zinc-800/80 bg-zinc-950/85 p-1.5 backdrop-blur-md ${
                   isZoomedIn ? 'hidden sm:flex' : 'flex'
@@ -401,8 +457,13 @@ export function App() {
       </main>
 
       <CustomizationDrawer
-        open={customizerOpen}
+        open={customizerOpen && !isSharedReadOnly}
         onClose={() => setCustomizerOpen(false)}
+      />
+
+      <ShareModal
+        open={shareModalOpen && mode === 'authenticated'}
+        onClose={() => setShareModalOpen(false)}
       />
 
       <ShelfDrawer
