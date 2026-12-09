@@ -5,13 +5,15 @@ import * as THREE from 'three';
 import { useLibraryStore } from '../store/useLibraryStore';
 import type { RoomItemDTO } from '../types/api';
 import { CameraRig } from './CameraRig';
-import { FurnitureModels } from './FurnitureModels';
+import { BOOKCASE_SHELF_Y, FurnitureModels } from './FurnitureModels';
 import { RoomDiorama } from './RoomDiorama';
+import { ShelfGroup } from './ShelfGroup';
 import { CAMERA_PRESETS } from './slotLayout';
 import { getLightingConfig, getThemeConfig } from './themes';
 
 interface LibraryCanvasProps {
   renderBookcaseContent?: (item: RoomItemDTO) => ReactNode;
+  onOpenShelfDrawer?: (shelfId: string) => void;
   children?: ReactNode;
 }
 
@@ -30,10 +32,15 @@ function isWebGLAvailable(): boolean {
   }
 }
 
-export function LibraryCanvas({ renderBookcaseContent, children }: LibraryCanvasProps) {
+export function LibraryCanvas({
+  renderBookcaseContent,
+  onOpenShelfDrawer,
+  children,
+}: LibraryCanvasProps) {
   const library = useLibraryStore((s) => s.library);
   const cameraFocus = useLibraryStore((s) => s.cameraFocus);
   const setCameraFocus = useLibraryStore((s) => s.setCameraFocus);
+  const openBook = useLibraryStore((s) => s.openBook);
 
   const webglReady = useMemo(() => isWebGLAvailable(), []);
   const theme = useMemo(() => getThemeConfig(library?.room_theme), [library?.room_theme]);
@@ -126,7 +133,19 @@ export function LibraryCanvas({ renderBookcaseContent, children }: LibraryCanvas
           items={library.room_items}
           lighting={lighting}
           onFocusSlot={(slotKey) => setCameraFocus(slotKey)}
-          renderBookcaseContent={renderBookcaseContent}
+          renderBookcaseContent={
+            renderBookcaseContent ??
+            ((item) => (
+              <ShelfGroup
+                item={item}
+                shelves={library.shelves}
+                books={library.books}
+                shelfYPositions={BOOKCASE_SHELF_Y}
+                onOpenBook={(bookId) => void openBook(bookId)}
+                onOpenShelfDrawer={onOpenShelfDrawer}
+              />
+            ))
+          }
         />
 
         <ContactShadows

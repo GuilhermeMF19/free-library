@@ -1,8 +1,23 @@
-import { useEffect } from 'react';
-import { BookOpen, LogIn, LogOut, Maximize2, Palette, User } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import {
+  BookOpen,
+  Layers,
+  LogIn,
+  LogOut,
+  Maximize2,
+  Palette,
+  Plus,
+  SlidersHorizontal,
+  Upload,
+  User,
+  X,
+} from 'lucide-react';
+import { apiClient, isPlanLimitError } from './api/client';
 import { AuthModal } from './components/AuthModal';
+import { CustomizationDrawer } from './components/CustomizationDrawer';
 import { DemoBanner } from './components/DemoBanner';
 import { PlanLimitModal } from './components/PlanLimitModal';
+import { ShelfDrawer } from './components/ShelfDrawer';
 import { LibraryCanvas } from './scene/LibraryCanvas';
 import { getCameraPreset } from './scene/slotLayout';
 import { useLibraryStore } from './store/useLibraryStore';
@@ -18,9 +33,22 @@ export function App() {
   const initialize = useLibraryStore((s) => s.initialize);
   const logout = useLibraryStore((s) => s.logout);
   const setTheme = useLibraryStore((s) => s.setTheme);
+  const setLibrary = useLibraryStore((s) => s.setLibrary);
+  const setActiveBook = useLibraryStore((s) => s.setActiveBook);
   const setCameraFocus = useLibraryStore((s) => s.setCameraFocus);
   const setAuthModalOpen = useLibraryStore((s) => s.setAuthModalOpen);
   const clearError = useLibraryStore((s) => s.clearError);
+
+  const [customizerOpen, setCustomizerOpen] = useState(false);
+  const [shelfDrawerOpen, setShelfDrawerOpen] = useState(false);
+  const [shelfDrawerInitialId, setShelfDrawerInitialId] = useState<string | null>(null);
+
+  const [newBookModalOpen, setNewBookModalOpen] = useState(false);
+  const [newBookShelfId, setNewBookShelfId] = useState<string>('');
+  const [newBookTitle, setNewBookTitle] = useState('');
+  const [newBookContent, setNewBookContent] = useState('');
+  const [creatingBook, setCreatingBook] = useState(false);
+  const [localNotice, setLocalNotice] = useState<string | null>(null);
 
   useEffect(() => {
     void initialize();
@@ -30,6 +58,52 @@ export function App() {
   const themesList = catalog ? Object.values(catalog.themes) : [];
   const isZoomedIn = Boolean(cameraFocus && cameraFocus !== 'overview');
   const focusLabel = isZoomedIn ? getCameraPreset(cameraFocus).label : null;
+
+  const handleOpenNewBook = (preferredShelfId?: string) => {
+    if (mode === 'demo') {
+      setAuthModalOpen(true);
+      return;
+    }
+    const defaultShelfId = preferredShelfId ?? library?.shelves[0]?.id ?? '';
+    setNewBookShelfId(defaultShelfId);
+    setNewBookTitle('');
+    setNewBookContent('');
+    setNewBookModalOpen(true);
+  };
+
+  const handleOpenImport = () => {
+    if (mode === 'demo') {
+      setAuthModalOpen(true);
+      return;
+    }
+    setLocalNotice('A importação de arquivos (.md, .txt, .pdf, .epub) será habilitada na próxima etapa.');
+  };
+
+  const handleCreateBook = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!newBookTitle.trim() || !library) return;
+    setCreatingBook(true);
+    try {
+      const created = await apiClient.createBook({
+        title: newBookTitle.trim(),
+        content_md: newBookContent,
+        shelf_id: newBookShelfId || null,
+      });
+      const refreshed = await apiClient.getMyLibrary();
+      setLibrary(refreshed);
+      setActiveBook(created);
+      setNewBookModalOpen(false);
+    } catch (err) {
+      if (isPlanLimitError(err)) {
+        useLibraryStore.setState({ planLimitModal: err.payload });
+        setNewBookModalOpen(false);
+      } else {
+        setLocalNotice(err instanceof Error ? err.message : 'Erro ao criar livro.');
+      }
+    } finally {
+      setCreatingBook(false);
+    }
+  };
 
   return (
     <div className="relative flex h-screen w-full flex-col overflow-hidden bg-black text-zinc-100">
@@ -114,6 +188,19 @@ export function App() {
               </button>
             </div>
           )}
+
+          {localNotice && (
+            <div className="pointer-events-auto flex w-full max-w-4xl items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-zinc-950/90 px-4 py-2.5 text-xs text-amber-200 backdrop-blur-md">
+              <span>{localNotice}</span>
+              <button
+                type="button"
+                onClick={() => setLocalNotice(null)}
+                className="rounded-md px-2 py-1 text-amber-300 hover:bg-amber-500/20"
+              >
+                Fechar
+              </button>
+            </div>
+          )}
         </div>
 
         {/* 3D Isometric Scene */}
@@ -122,7 +209,13 @@ export function App() {
             <p className="text-sm text-zinc-400">Carregando biblioteca...</p>
           </div>
         ) : library ? (
-          <LibraryCanvas />
+          <LibraryCanvas
+            onOpenShelfDrawer={(shelfId) => {
+              setShelfDrawerInitialId(shelfId);
+              setShelfDrawerOpen(true);
+              setCustomizerOpen(false);
+            }}
+          />
         ) : (
           <div className="flex h-full w-full items-center justify-center bg-black">
             <p className="text-sm text-zinc-500">
@@ -131,24 +224,69 @@ export function App() {
           </div>
         )}
 
-        {/* Bottom HUD: Vista Geral (when zoomed) and quick theme switcher */}
-        {library && (isZoomedIn || themesList.length > 0) && (
+        {/* Bottom Floating HUD */}
+        {library && (
           <div className="pointer-events-none absolute inset-x-0 bottom-5 z-20 flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6">
-            {isZoomedIn && (
+            <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+              {isZoomedIn && (
+                <button
+                  type="button"
+                  onClick={() => setCameraFocus('overview')}
+                  className="inline-flex items-center gap-2 rounded-xl border border-amber-500/40 bg-zinc-950/90 px-3.5 py-2 text-xs font-medium text-amber-200 shadow-lg backdrop-blur-md transition hover:border-amber-400 hover:bg-zinc-900"
+                >
+                  <Maximize2 className="h-3.5 w-3.5 text-amber-400" />
+                  Vista Geral
+                  {focusLabel && (
+                    <span className="hidden text-[11px] text-zinc-400 sm:inline">
+                      · {focusLabel}
+                    </span>
+                  )}
+                </button>
+              )}
+
               <button
                 type="button"
-                onClick={() => setCameraFocus('overview')}
-                className="pointer-events-auto inline-flex items-center gap-2 rounded-xl border border-amber-500/40 bg-zinc-950/90 px-3.5 py-2 text-xs font-medium text-amber-200 shadow-lg backdrop-blur-md transition hover:border-amber-400 hover:bg-zinc-900"
+                onClick={() => {
+                  setCustomizerOpen((prev) => !prev);
+                  setShelfDrawerOpen(false);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950/90 px-3 py-2 text-xs font-medium text-zinc-200 shadow-lg backdrop-blur-md transition hover:border-amber-500/50 hover:text-amber-200"
               >
-                <Maximize2 className="h-3.5 w-3.5 text-amber-400" />
-                Vista Geral
-                {focusLabel && (
-                  <span className="hidden text-[11px] text-zinc-400 sm:inline">
-                    · {focusLabel}
-                  </span>
-                )}
+                <SlidersHorizontal className="h-3.5 w-3.5 text-amber-400" />
+                Customizar
               </button>
-            )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setShelfDrawerInitialId(null);
+                  setShelfDrawerOpen((prev) => !prev);
+                  setCustomizerOpen(false);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950/90 px-3 py-2 text-xs font-medium text-zinc-200 shadow-lg backdrop-blur-md transition hover:border-amber-500/50 hover:text-amber-200"
+              >
+                <Layers className="h-3.5 w-3.5 text-amber-400" />
+                Estantes
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleOpenNewBook()}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950/90 px-3 py-2 text-xs font-medium text-zinc-200 shadow-lg backdrop-blur-md transition hover:border-amber-500/50 hover:text-amber-200"
+              >
+                <Plus className="h-3.5 w-3.5 text-amber-400" />
+                Novo Livro
+              </button>
+
+              <button
+                type="button"
+                onClick={handleOpenImport}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950/90 px-3 py-2 text-xs font-medium text-zinc-200 shadow-lg backdrop-blur-md transition hover:border-amber-500/50 hover:text-amber-200"
+              >
+                <Upload className="h-3.5 w-3.5 text-amber-400" />
+                Importar
+              </button>
+            </div>
 
             {themesList.length > 0 && (
               <div
@@ -179,6 +317,110 @@ export function App() {
           </div>
         )}
       </main>
+
+      <CustomizationDrawer
+        open={customizerOpen}
+        onClose={() => setCustomizerOpen(false)}
+      />
+
+      <ShelfDrawer
+        open={shelfDrawerOpen}
+        initialShelfId={shelfDrawerInitialId}
+        onClose={() => setShelfDrawerOpen(false)}
+        onNewBook={(shelfId) => {
+          setShelfDrawerOpen(false);
+          handleOpenNewBook(shelfId);
+        }}
+      />
+
+      {newBookModalOpen && library && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="new-book-title"
+        >
+          <div className="relative w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-950 p-6 shadow-2xl">
+            <button
+              type="button"
+              onClick={() => setNewBookModalOpen(false)}
+              aria-label="Fechar criação de livro"
+              className="absolute right-4 top-4 rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+            >
+              <X className="h-4 w-4" />
+            </button>
+
+            <h2 id="new-book-title" className="mb-4 text-base font-semibold text-zinc-100">
+              Novo Livro
+            </h2>
+
+            <form onSubmit={(e) => void handleCreateBook(e)} className="space-y-3.5">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-zinc-400">
+                  Título
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newBookTitle}
+                  onChange={(e) => setNewBookTitle(e.target.value)}
+                  placeholder="Ex.: Notas de Arquitetura"
+                  className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 focus:border-amber-500 focus:outline-none"
+                />
+              </div>
+
+              {library.shelves.length > 0 && (
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-zinc-400">
+                    Prateleira
+                  </label>
+                  <select
+                    value={newBookShelfId}
+                    onChange={(e) => setNewBookShelfId(e.target.value)}
+                    className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 focus:border-amber-500 focus:outline-none"
+                  >
+                    {library.shelves.map((shelf) => (
+                      <option key={shelf.id} value={shelf.id}>
+                        {shelf.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-zinc-400">
+                  Conteúdo inicial (Markdown)
+                </label>
+                <textarea
+                  rows={4}
+                  value={newBookContent}
+                  onChange={(e) => setNewBookContent(e.target.value)}
+                  placeholder="# Capítulo 1..."
+                  className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 focus:border-amber-500 focus:outline-none"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setNewBookModalOpen(false)}
+                  className="rounded-xl border border-zinc-800 px-4 py-2 text-xs font-medium text-zinc-300 hover:bg-zinc-900"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={creatingBook}
+                  className="rounded-xl bg-amber-500 px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-amber-400 disabled:opacity-50"
+                >
+                  {creatingBook ? 'Criando...' : 'Criar Livro'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       <AuthModal />
       <PlanLimitModal />
