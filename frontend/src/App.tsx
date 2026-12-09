@@ -471,13 +471,13 @@ export function App() {
 
               <div>
                 <label className="mb-1 block text-xs font-medium text-zinc-400">
-                  Conteúdo inicial (Markdown)
+                  Conteúdo inicial (opcional)
                 </label>
                 <textarea
                   rows={4}
                   value={newBookContent}
                   onChange={(e) => setNewBookContent(e.target.value)}
-                  placeholder="# Capítulo 1..."
+                  placeholder="Escreva uma introdução ou deixe em branco para editar depois..."
                   className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 focus:border-amber-500 focus:outline-none"
                 />
               </div>
