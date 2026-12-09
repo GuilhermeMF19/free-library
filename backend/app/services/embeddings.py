@@ -26,7 +26,7 @@ class EmbeddingProvider(Protocol):
 class FastEmbedProvider:
     """ONNX-based embedding provider using fastembed (no PyTorch dependency)."""
 
-    def __init__(self, model_name: str = "intfloat/multilingual-e5-small") -> None:
+    def __init__(self, model_name: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2") -> None:
         self.model_name = model_name
         self._model = None
         self._model_lock = threading.Lock()
@@ -44,13 +44,15 @@ class FastEmbedProvider:
         """Embed document passages using the E5 'passage: ' prefix."""
         if not texts:
             return []
-        prefixed = [f"passage: {text}" for text in texts]
-        vectors = list(self._get_model().embed(prefixed))
+        use_e5_prefix = "e5" in self.model_name.lower()
+        payload = [f"passage: {text}" if use_e5_prefix else text for text in texts]
+        vectors = list(self._get_model().embed(payload))
         return [vec.tolist() for vec in vectors]
 
     def embed_query(self, text: str) -> list[float]:
         """Embed a search query using the E5 'query: ' prefix."""
-        vectors = list(self._get_model().embed([f"query: {text}"]))
+        payload = f"query: {text}" if "e5" in self.model_name.lower() else text
+        vectors = list(self._get_model().embed([payload]))
         return vectors[0].tolist()
 
 

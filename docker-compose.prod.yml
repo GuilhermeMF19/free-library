@@ -29,7 +29,7 @@ services:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-library}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-library}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-fastembed}
-      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-intfloat/multilingual-e5-small}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2}
       ALLOW_DEMO_PLAN_SWITCH: ${ALLOW_DEMO_PLAN_SWITCH:-false}
       MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-10485760}
       DEMO_PREMIUM_PASSWORD: ${DEMO_PREMIUM_PASSWORD:-BibliotecaDemo2026!}
@@ -42,7 +42,7 @@ services:
       interval: 15s
       timeout: 5s
       retries: 10
-      start_period: 60s
+      start_period: 120s
 
   frontend:
     build:
