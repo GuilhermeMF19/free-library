@@ -224,15 +224,10 @@ function paginateSection(sectionMd: string, targetSize: number): string[] {
   let currentLen = 0;
 
   for (const block of rawBlocks) {
-    const isHeading = /^#{1,3}\s+/.test(block);
     const additionLen = block.length + (currentParts.length > 0 ? 2 : 0);
 
-    // Push current page if adding this block would exceed budget,
-    // or if we hit a major heading near the bottom of the page.
-    if (
-      currentParts.length > 0 &&
-      (currentLen + additionLen > targetSize || (isHeading && currentLen > targetSize * 0.8))
-    ) {
+    // Push current page only when adding this block would exceed the page budget.
+    if (currentParts.length > 0 && currentLen + additionLen > targetSize) {
       pageMarkdowns.push(currentParts.join('\n\n'));
       currentParts = [block];
       currentLen = block.length;
