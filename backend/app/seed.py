@@ -20,9 +20,7 @@ DEMO_SANDBOX_NAME = "Visitante Demo"
 ADMIN_EMAIL = os.getenv(
     "ADMIN_EMAIL", os.getenv("DEMO_PREMIUM_EMAIL", "demo-premium@biblioteca.local")
 )
-ADMIN_PASSWORD = os.getenv(
-    "ADMIN_PASSWORD", os.getenv("DEMO_PREMIUM_PASSWORD", "BibliotecaDemo2026!")
-)
+ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", os.getenv("DEMO_PREMIUM_PASSWORD", ""))
 ADMIN_NAME = "Administrador"
 DEMO_PREMIUM_EMAIL = ADMIN_EMAIL
 DEMO_PREMIUM_PASSWORD = ADMIN_PASSWORD

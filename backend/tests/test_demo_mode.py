@@ -243,17 +243,22 @@ async def test_demo_endpoints_reject_write_methods(
 async def test_evaluator_premium_account_can_login_and_access_premium_limits(
     client: AsyncClient,
     db_session_isolated: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The seeded evaluator account authenticates via /api/auth/login with premium plan limits."""
+    """When ADMIN_PASSWORD is configured, the admin account authenticates with premium limits."""
+    admin_email = f"admin-{uuid.uuid4().hex[:8]}@biblioteca.local"
+    admin_pass = "AdminTestPass2026!"
+    monkeypatch.setattr(seed_module, "ADMIN_EMAIL", admin_email)
+    monkeypatch.setattr(seed_module, "ADMIN_PASSWORD", admin_pass)
     await seed_demo_data(db_session_isolated, provider=HashTestEmbeddingProvider())
 
     login_resp = await client.post(
         "/api/auth/login",
-        json={"email": DEMO_PREMIUM_EMAIL, "password": DEMO_PREMIUM_PASSWORD},
+        json={"email": admin_email, "password": admin_pass},
     )
     assert login_resp.status_code == 200
     login_data = login_resp.json()
-    assert login_data["user"]["email"] == DEMO_PREMIUM_EMAIL
+    assert login_data["user"]["email"] == admin_email
     assert login_data["user"]["plan_tier"] == "premium"
     assert login_data["user"]["limits"]["max_books"] == 300
     assert login_data["user"]["limits"]["max_bookcases"] == 4
@@ -264,6 +269,21 @@ async def test_evaluator_premium_account_can_login_and_access_premium_limits(
     )
     assert me_resp.status_code == 200
     assert me_resp.json()["plan_tier"] == "premium"
+
+
+async def test_seed_skips_admin_when_password_not_configured(
+    db_session_isolated: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """_ensure_admin_user returns None and skips creation when ADMIN_PASSWORD is empty."""
+    admin_email = f"noadmin-{uuid.uuid4().hex[:8]}@biblioteca.local"
+    monkeypatch.setattr(seed_module, "ADMIN_EMAIL", admin_email)
+    monkeypatch.setattr(seed_module, "ADMIN_PASSWORD", "")
+
+    result = await seed_module._ensure_admin_user(db_session_isolated)
+    assert result is None
+    row = await db_session_isolated.execute(select(User).where(User.email == admin_email))
+    assert row.scalar_one_or_none() is None
 
 
 async def test_seed_cli_entrypoint_outputs_summary_json(

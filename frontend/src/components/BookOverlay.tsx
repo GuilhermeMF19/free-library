@@ -153,7 +153,7 @@ export function BookOverlay() {
             <BookFlipReader
               book={activeBook}
               targetPageSnippet={targetPageSnippet}
-              onEditClick={() => setActiveTab('edit')}
+              onEditClick={isReadOnly ? undefined : () => setActiveTab('edit')}
             />
           )}
 

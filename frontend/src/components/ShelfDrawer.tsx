@@ -184,6 +184,7 @@ export function ShelfDrawer({
   };
 
   const moveBookToShelf = async (bookId: string, targetShelfId: string) => {
+    if (mode === 'shared_readonly') return;
     const targetBook = library.books.find((b) => b.id === bookId);
     if (!targetBook || targetBook.shelf_id === targetShelfId) return;
 
@@ -192,6 +193,21 @@ export function ShelfDrawer({
     try {
       if (mode === 'authenticated') {
         await apiClient.updateBook(bookId, { shelf_id: targetShelfId });
+      } else if (mode === 'demo') {
+        const state = useLibraryStore.getState();
+        const cached = state.demoBooksById[bookId];
+        if (cached) {
+          useLibraryStore.setState({
+            demoBooksById: {
+              ...state.demoBooksById,
+              [bookId]: { ...cached, shelf_id: targetShelfId },
+            },
+            activeBook:
+              state.activeBook?.id === bookId
+                ? { ...state.activeBook, shelf_id: targetShelfId }
+                : state.activeBook,
+          });
+        }
       }
       const nextBooks = library.books.map((b) =>
         b.id === bookId ? { ...b, shelf_id: targetShelfId } : b,

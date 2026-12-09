@@ -278,6 +278,46 @@ describe('AuthModal, DemoBanner and ephemeral demo edits', () => {
     expect(useLibraryStore.getState().activeBook?.title).toBe(
       'Anotação Editada em Memória',
     );
+
+    // Search reflects in-memory edits (skips stale backend hits and finds new content)
+    vi.spyOn(apiClient, 'searchDemo').mockResolvedValue({
+      query: 'original',
+      total: 1,
+      hits: [
+        {
+          book_id: 'book-demo-1',
+          title: 'Sono, Memória e Aprendizado',
+          shelf_id: 'shelf-demo-1',
+          chunk_index: 0,
+          heading_context: null,
+          highlight: 'Texto <mark>original</mark>.',
+          score: 0.9,
+          match_type: 'fts',
+          embedding_status: 'ready',
+        },
+      ],
+    });
+    await act(async () => {
+      await useLibraryStore.getState().updateBookInMemory('book-demo-1', {
+        title: 'Sono Atualizado',
+        content_md: '# Sono\n\nConteúdo completamente reescrito com palavraunica77.',
+      });
+    });
+
+    const staleSearch = await useLibraryStore.getState().search('original');
+    expect(staleSearch.hits.some((h) => h.book_id === 'book-demo-1')).toBe(false);
+
+    const freshSearch = await useLibraryStore.getState().search('palavraunica77');
+    const matchedHit = freshSearch.hits.find((h) => h.book_id === 'book-demo-1');
+    expect(matchedHit).toBeDefined();
+    expect(matchedHit?.title).toBe('Sono Atualizado');
+    expect(matchedHit?.highlight).toContain('palavraunica77');
+
+    // loadDemoLibrary resets demoBooksById
+    await act(async () => {
+      await useLibraryStore.getState().loadDemoLibrary();
+    });
+    expect(useLibraryStore.getState().demoBooksById).toEqual({});
   });
 
   it('renders PlanLimitModal when planLimitModal is populated', async () => {

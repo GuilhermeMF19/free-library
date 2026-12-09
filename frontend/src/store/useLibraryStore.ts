@@ -117,7 +117,16 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
     error: null,
 
     initialize: async () => {
-      set({ loading: true, error: null, sharedSource: null });
+      set({
+        loading: true,
+        error: null,
+        sharedSource: null,
+        demoBooksById: {},
+        activeBook: null,
+        targetPageSnippet: null,
+        highlightedBook: null,
+        cameraFocus: 'overview',
+      });
       try {
         const catalogPromise = get().catalog
           ? Promise.resolve(get().catalog!)
@@ -282,13 +291,22 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
         updated_at: new Date().toISOString(),
       };
       const { content_md: _content, library_id: _libId, ...summary } = updated;
+      const nextBooks = library.books.map((b) => (b.id === bookId ? summary : b));
+      const countByShelf = new Map<string, number>();
+      for (const b of nextBooks) {
+        countByShelf.set(b.shelf_id, (countByShelf.get(b.shelf_id) ?? 0) + 1);
+      }
       set({
         demoBooksById: { ...demoBooksById, [bookId]: updated },
         activeBook:
           get().activeBook?.id === bookId ? updated : get().activeBook,
         library: {
           ...library,
-          books: library.books.map((b) => (b.id === bookId ? summary : b)),
+          books: nextBooks,
+          shelves: library.shelves.map((s) => ({
+            ...s,
+            book_count: countByShelf.get(s.id) ?? 0,
+          })),
         },
       });
       return updated;
@@ -327,6 +345,8 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
         ]);
         set({
           mode: 'demo',
+          sharedSource: null,
+          demoBooksById: {},
           user: null,
           catalog,
           library: demoLibrary,
@@ -354,6 +374,8 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
         ]);
         set({
           mode: 'authenticated',
+          sharedSource: null,
+          demoBooksById: {},
           user: tokenRes.user,
           catalog,
           library,
@@ -382,6 +404,8 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
         ]);
         set({
           mode: 'authenticated',
+          sharedSource: null,
+          demoBooksById: {},
           user: tokenRes.user,
           catalog,
           library,
@@ -584,27 +608,34 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
         const res = await apiClient.searchDemo(query, limit);
         const currentBookIds = new Set(library?.books.map((b) => b.id) ?? []);
         const trimmed = query.trim().toLowerCase();
-        const filteredHits = res.hits
-          .filter((hit) => currentBookIds.has(hit.book_id))
-          .map((hit) => {
-            const edited = demoBooksById[hit.book_id];
-            return edited ? { ...hit, title: edited.title } : hit;
-          });
-        const existingHitIds = new Set(filteredHits.map((h) => h.book_id));
+        // Exclude backend hits for books that have been edited or created in memory
+        const filteredHits = res.hits.filter(
+          (hit) => currentBookIds.has(hit.book_id) && !(hit.book_id in demoBooksById),
+        );
         if (trimmed) {
           for (const book of Object.values(demoBooksById)) {
-            if (!currentBookIds.has(book.id) || existingHitIds.has(book.id)) continue;
-            if (
-              book.title.toLowerCase().includes(trimmed) ||
-              book.content_md.toLowerCase().includes(trimmed)
-            ) {
+            if (!currentBookIds.has(book.id)) continue;
+            const titleIdx = book.title.toLowerCase().indexOf(trimmed);
+            const contentIdx = book.content_md.toLowerCase().indexOf(trimmed);
+            if (titleIdx >= 0 || contentIdx >= 0) {
+              let highlight: string;
+              if (contentIdx >= 0) {
+                const start = Math.max(0, contentIdx - 50);
+                const end = Math.min(book.content_md.length, contentIdx + trimmed.length + 90);
+                const before = book.content_md.slice(start, contentIdx);
+                const matched = book.content_md.slice(contentIdx, contentIdx + trimmed.length);
+                const after = book.content_md.slice(contentIdx + trimmed.length, end);
+                highlight = `${start > 0 ? '...' : ''}${before}<mark>${matched}</mark>${after}${end < book.content_md.length ? '...' : ''}`;
+              } else {
+                highlight = book.content_md.slice(0, 140);
+              }
               filteredHits.unshift({
                 book_id: book.id,
                 title: book.title,
                 shelf_id: book.shelf_id,
                 chunk_index: 0,
                 heading_context: null,
-                highlight: book.content_md.slice(0, 140),
+                highlight,
                 score: 1,
                 match_type: 'fts',
                 embedding_status: book.embedding_status,

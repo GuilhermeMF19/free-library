@@ -132,6 +132,7 @@ describe('shared_readonly mode and ShareModal', () => {
     const overlay = await screen.findByTestId('book-overlay');
     expect(overlay).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: /Editar/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Editar/i })).not.toBeInTheDocument();
   });
 
   it('loads /s/:token in shared_readonly mode via getSharedLibraryByToken', async () => {
