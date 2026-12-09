@@ -146,6 +146,7 @@ function EditorToolbarContent({ editor }: { editor: Editor }) {
           type="button"
           aria-label="Negrito"
           title="Negrito"
+          aria-pressed={state.isBold}
           onClick={() => editor.chain().focus().toggleBold().run()}
           className={`${baseBtnClass} ${state.isBold ? activeBtnClass : ''}`}
         >
@@ -155,6 +156,7 @@ function EditorToolbarContent({ editor }: { editor: Editor }) {
           type="button"
           aria-label="Itálico"
           title="Itálico"
+          aria-pressed={state.isItalic}
           onClick={() => editor.chain().focus().toggleItalic().run()}
           className={`${baseBtnClass} ${state.isItalic ? activeBtnClass : ''}`}
         >
@@ -164,6 +166,7 @@ function EditorToolbarContent({ editor }: { editor: Editor }) {
           type="button"
           aria-label="Tachado"
           title="Tachado"
+          aria-pressed={state.isStrike}
           onClick={() => editor.chain().focus().toggleStrike().run()}
           className={`${baseBtnClass} ${state.isStrike ? activeBtnClass : ''}`}
         >
@@ -177,6 +180,7 @@ function EditorToolbarContent({ editor }: { editor: Editor }) {
           type="button"
           aria-label="Lista"
           title="Lista"
+          aria-pressed={state.isBulletList}
           onClick={() => editor.chain().focus().toggleBulletList().run()}
           className={`${baseBtnClass} ${state.isBulletList ? activeBtnClass : ''}`}
         >
@@ -186,6 +190,7 @@ function EditorToolbarContent({ editor }: { editor: Editor }) {
           type="button"
           aria-label="Lista numerada"
           title="Lista numerada"
+          aria-pressed={state.isOrderedList}
           onClick={() => editor.chain().focus().toggleOrderedList().run()}
           className={`${baseBtnClass} ${state.isOrderedList ? activeBtnClass : ''}`}
         >
@@ -195,6 +200,7 @@ function EditorToolbarContent({ editor }: { editor: Editor }) {
           type="button"
           aria-label="Checklist"
           title="Checklist"
+          aria-pressed={state.isTaskList}
           onClick={() => editor.chain().focus().toggleTaskList().run()}
           className={`${baseBtnClass} ${state.isTaskList ? activeBtnClass : ''}`}
         >
@@ -208,6 +214,7 @@ function EditorToolbarContent({ editor }: { editor: Editor }) {
           type="button"
           aria-label="Citação"
           title="Citação"
+          aria-pressed={state.isBlockquote}
           onClick={() => editor.chain().focus().toggleBlockquote().run()}
           className={`${baseBtnClass} ${state.isBlockquote ? activeBtnClass : ''}`}
         >
@@ -217,6 +224,7 @@ function EditorToolbarContent({ editor }: { editor: Editor }) {
           type="button"
           aria-label="Bloco de código"
           title="Bloco de código"
+          aria-pressed={state.isCodeBlock}
           onClick={() => editor.chain().focus().toggleCodeBlock().run()}
           className={`${baseBtnClass} ${state.isCodeBlock ? activeBtnClass : ''}`}
         >
@@ -228,6 +236,8 @@ function EditorToolbarContent({ editor }: { editor: Editor }) {
           type="button"
           aria-label="Link"
           title="Link"
+          aria-pressed={state.isLink}
+          aria-expanded={linkOpen}
           onClick={handleToggleLinkPopover}
           className={`${baseBtnClass} ${state.isLink || linkOpen ? activeBtnClass : ''}`}
         >
@@ -301,6 +311,8 @@ function EditorToolbarContent({ editor }: { editor: Editor }) {
                 e.preventDefault();
                 handleApplyLink();
               } else if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
                 setLinkOpen(false);
               }
             }}

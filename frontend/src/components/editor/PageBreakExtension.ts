@@ -52,10 +52,14 @@ export const PageBreakExtension = Node.create({
           }
 
           const { selection } = state;
-          const { $to: $originTo } = selection;
+          const { $from, $to: $originTo } = selection;
           const currentChain = chain();
 
-          if (isNodeSelection(selection)) {
+          // Never nest pageBreak inside tables, lists, or blockquotes:
+          // insert at document root right after the enclosing top-level block.
+          if ($from.depth > 1) {
+            currentChain.insertContentAt($from.after(1), { type: this.name });
+          } else if (isNodeSelection(selection)) {
             currentChain.insertContentAt($originTo.pos, { type: this.name });
           } else {
             currentChain.insertContent({ type: this.name });
@@ -104,12 +108,18 @@ export const PageBreakExtension = Node.create({
   },
 
   addInputRules() {
-    return [
-      nodeInputRule({
-        find: /^(?:---|—-|___\s|\*\*\*\s)$/,
-        type: this.type,
-      }),
-    ];
+    const rule = nodeInputRule({
+      find: /^(?:---|—-|___\s|\*\*\*\s)$/,
+      type: this.type,
+    });
+    const originalHandler = rule.handler;
+    rule.handler = (props) => {
+      if (props.state.selection.$from.depth > 1) {
+        return null;
+      }
+      return originalHandler(props);
+    };
+    return [rule];
   },
 
   addStorage() {

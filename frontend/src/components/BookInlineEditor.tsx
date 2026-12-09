@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
 import {
   ChevronDown,
@@ -12,7 +12,11 @@ import { useLibraryStore } from '../store/useLibraryStore';
 import type { BookDetailDTO } from '../types/api';
 import { CustomSelect } from './CustomSelect';
 import { EditorToolbar } from './editor/EditorToolbar';
-import { createEditorExtensions, getEditorMarkdown } from './editor/markdownBridge';
+import {
+  createEditorExtensions,
+  getEditorMarkdown,
+  normalizeMarkdownForEditor,
+} from './editor/markdownBridge';
 
 interface BookInlineEditorProps {
   book: BookDetailDTO;
@@ -52,7 +56,6 @@ export function BookInlineEditor({
   const [shelfId, setShelfId] = useState(book.shelf_id);
   const [spineColor, setSpineColor] = useState(book.spine_color || '#6b2d26');
   const [spineStyle, setSpineStyle] = useState(book.spine_style || 'classic');
-  const [contentMd, setContentMd] = useState(book.content_md);
   const [detailsOpen, setDetailsOpen] = useState(false);
 
   const [saving, setSaving] = useState(false);
@@ -63,17 +66,24 @@ export function BookInlineEditor({
 
   const lastBookIdRef = useRef(book.id);
 
-  const editor = useEditor({
-    extensions: createEditorExtensions('Comece a escrever seu livro aqui...'),
-    content: book.content_md,
-    editorProps: {
+  const extensions = useMemo(
+    () => createEditorExtensions('Comece a escrever seu livro aqui...'),
+    [],
+  );
+
+  const editorProps = useMemo(
+    () => ({
       attributes: {
         class: 'book-prose book-prose-dark min-h-full focus:outline-none',
       },
-    },
-    onUpdate: ({ editor: activeEditor }) => {
-      setContentMd(getEditorMarkdown(activeEditor));
-    },
+    }),
+    [],
+  );
+
+  const editor = useEditor({
+    extensions,
+    content: normalizeMarkdownForEditor(book.content_md),
+    editorProps,
   });
 
   useEffect(() => {
@@ -83,12 +93,11 @@ export function BookInlineEditor({
       setShelfId(book.shelf_id);
       setSpineColor(book.spine_color || '#6b2d26');
       setSpineStyle(book.spine_style || 'classic');
-      setContentMd(book.content_md);
       setConfirmDelete(false);
       setStatusMessage(null);
       setErrorMessage(null);
       if (editor) {
-        editor.commands.setContent(book.content_md);
+        editor.commands.setContent(normalizeMarkdownForEditor(book.content_md));
       }
     }
   }, [
@@ -111,8 +120,7 @@ export function BookInlineEditor({
       return;
     }
 
-    const latestContentMd = editor ? getEditorMarkdown(editor) : contentMd;
-    setContentMd(latestContentMd);
+    const latestContentMd = editor ? getEditorMarkdown(editor) : book.content_md;
 
     setSaving(true);
     setErrorMessage(null);
@@ -277,7 +285,11 @@ export function BookInlineEditor({
 
       {/* Visual Rich-Text Editor */}
       <div
-        onClick={() => editor?.commands.focus()}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) {
+            editor?.commands.focus();
+          }
+        }}
         className="flex-1 cursor-text overflow-y-auto rounded-xl border border-zinc-800 bg-zinc-950/90 p-5 focus-within:border-amber-500/60"
       >
         <EditorContent editor={editor} className="h-full" />

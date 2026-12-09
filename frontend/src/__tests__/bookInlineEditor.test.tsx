@@ -131,4 +131,36 @@ describe('BookInlineEditor (WYSIWYG)', () => {
       expect(screen.queryByRole('button', { name: '+ Linha' })).not.toBeInTheDocument();
     });
   });
+
+  it('handles Escape inside the Link popover without propagating to window close handlers', async () => {
+    const windowEscapeListener = vi.fn();
+    const guardListener = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      if (e.key === 'Escape') {
+        windowEscapeListener();
+      }
+    };
+    window.addEventListener('keydown', guardListener);
+
+    try {
+      render(<BookInlineEditor book={sampleBook} onSaved={vi.fn()} onDeleted={vi.fn()} />);
+
+      const linkBtn = screen.getByRole('button', { name: /^Link$/i });
+      expect(linkBtn).toHaveAttribute('aria-expanded', 'false');
+      expect(linkBtn).toHaveAttribute('aria-pressed', 'false');
+
+      fireEvent.click(linkBtn);
+      expect(linkBtn).toHaveAttribute('aria-expanded', 'true');
+
+      const urlInput = screen.getByLabelText('URL do link');
+      const notCanceled = fireEvent.keyDown(urlInput, { key: 'Escape' });
+
+      expect(notCanceled).toBe(false); // defaultPrevented === true
+      expect(screen.queryByLabelText('URL do link')).not.toBeInTheDocument();
+      expect(linkBtn).toHaveAttribute('aria-expanded', 'false');
+      expect(windowEscapeListener).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener('keydown', guardListener);
+    }
+  });
 });

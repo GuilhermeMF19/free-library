@@ -25,6 +25,7 @@ export function BookOverlay() {
   useEffect(() => {
     if (!activeBook) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       if (e.key === 'Escape') {
         closeBook();
       }
