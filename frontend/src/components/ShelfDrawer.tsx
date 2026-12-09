@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
   Check,
@@ -38,14 +38,33 @@ export function ShelfDrawer({
   const [savingRename, setSavingRename] = useState(false);
   const [renameError, setRenameError] = useState<string | null>(null);
   const [expandedShelfId, setExpandedShelfId] = useState<string | null>(null);
+  const wasOpenRef = useRef(false);
+  const prevInitialShelfIdRef = useRef<string | null | undefined>(initialShelfId);
 
   useEffect(() => {
-    if (open && initialShelfId) {
+    if (!open) {
+      wasOpenRef.current = false;
+      return;
+    }
+
+    const justOpened = !wasOpenRef.current;
+    const initialChanged = initialShelfId !== prevInitialShelfIdRef.current;
+    if (!justOpened && !initialChanged) {
+      return;
+    }
+    if (!initialShelfId && !library?.shelves.length) {
+      return;
+    }
+
+    wasOpenRef.current = true;
+    prevInitialShelfIdRef.current = initialShelfId;
+
+    if (initialShelfId) {
       setExpandedShelfId(initialShelfId);
-    } else if (open && !expandedShelfId && library?.shelves.length) {
+    } else if (library?.shelves.length) {
       setExpandedShelfId(library.shelves[0].id);
     }
-  }, [open, initialShelfId, expandedShelfId, library?.shelves]);
+  }, [open, initialShelfId, library?.shelves]);
 
   if (!open || !library) {
     return null;

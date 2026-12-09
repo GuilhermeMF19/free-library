@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Html } from '@react-three/drei';
 import { type ThreeEvent, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -107,6 +107,7 @@ export function Book3D({
 }: Book3DProps) {
   const { book, x, thickness, height, depth, color } = placed;
   const groupRef = useRef<THREE.Group>(null);
+  const lastPointerTypeRef = useRef<string | null>(null);
   const [hovered, setHovered] = useState(false);
 
   const isTouchSelected = selectedTouchId === book.id;
@@ -127,6 +128,12 @@ export function Book3D({
 
   const baseZ = 0.08;
   const baseY = shelfSurfaceY + height / 2;
+
+  useLayoutEffect(() => {
+    if (groupRef.current?.position) {
+      groupRef.current.position.z = baseZ;
+    }
+  }, [baseZ]);
 
   useFrame((_, delta) => {
     const grp = groupRef.current;
@@ -156,9 +163,17 @@ export function Book3D({
     }
   };
 
+  const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
+    e.stopPropagation();
+    lastPointerTypeRef.current = e.nativeEvent.pointerType || null;
+  };
+
   const handleClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
-    const pointerType = (e.nativeEvent as PointerEvent).pointerType;
+    const pointerType =
+      lastPointerTypeRef.current ??
+      ((e.nativeEvent as Partial<PointerEvent>).pointerType || null);
+    lastPointerTypeRef.current = null;
     if (pointerType === 'touch') {
       const action = resolveBookTouchAction(selectedTouchId, book.id);
       onSelectTouch(action.nextSelectedId);
@@ -180,9 +195,11 @@ export function Book3D({
     <group
       ref={groupRef}
       name={`book-${book.id}`}
-      position={[x, baseY, baseZ]}
+      position-x={x}
+      position-y={baseY}
       onPointerOver={handlePointerOver}
       onPointerOut={handlePointerOut}
+      onPointerDown={handlePointerDown}
       onClick={handleClick}
     >
       {/* Cream page block */}
