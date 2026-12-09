@@ -14,8 +14,10 @@ import {
 } from 'lucide-react';
 import { apiClient, isPlanLimitError } from './api/client';
 import { AuthModal } from './components/AuthModal';
+import { BookOverlay } from './components/BookOverlay';
 import { CustomizationDrawer } from './components/CustomizationDrawer';
 import { DemoBanner } from './components/DemoBanner';
+import { ImportBookModal } from './components/ImportBookModal';
 import { PlanLimitModal } from './components/PlanLimitModal';
 import { ShelfDrawer } from './components/ShelfDrawer';
 import { LibraryCanvas } from './scene/LibraryCanvas';
@@ -44,6 +46,7 @@ export function App() {
   const [shelfDrawerInitialId, setShelfDrawerInitialId] = useState<string | null>(null);
 
   const [newBookModalOpen, setNewBookModalOpen] = useState(false);
+  const [importModalOpen, setImportModalOpen] = useState(false);
   const [newBookShelfId, setNewBookShelfId] = useState<string>('');
   const [newBookTitle, setNewBookTitle] = useState('');
   const [newBookContent, setNewBookContent] = useState('');
@@ -76,7 +79,7 @@ export function App() {
       setAuthModalOpen(true);
       return;
     }
-    setLocalNotice('A importação de arquivos (.md, .txt, .pdf, .epub) será habilitada na próxima etapa.');
+    setImportModalOpen(true);
   };
 
   const handleCreateBook = async (e: FormEvent) => {
@@ -106,8 +109,8 @@ export function App() {
   };
 
   return (
-    <div className="relative flex h-screen w-full flex-col overflow-hidden bg-black text-zinc-100">
-      <header className="z-20 flex flex-wrap items-center justify-between gap-3 border-b border-zinc-900 bg-black/90 px-4 py-3 backdrop-blur-md sm:px-6">
+    <div className="relative flex h-screen w-full flex-col overflow-hidden bg-black text-zinc-100 print:h-auto print:overflow-visible print:bg-white">
+      <header className="no-print z-20 flex flex-wrap items-center justify-between gap-3 border-b border-zinc-900 bg-black/90 px-4 py-3 backdrop-blur-md sm:px-6">
         <div className="flex items-center gap-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-400">
             <BookOpen className="h-4 w-4" />
@@ -166,7 +169,7 @@ export function App() {
         </div>
       </header>
 
-      <main className="relative flex-1 overflow-hidden bg-black">
+      <main className="no-print relative flex-1 overflow-hidden bg-black">
         {/* Top floating notices */}
         <div className="pointer-events-none absolute inset-x-0 top-3 z-20 flex flex-col items-center gap-2 px-4">
           <div className="pointer-events-auto w-full max-w-4xl">
@@ -422,6 +425,8 @@ export function App() {
         </div>
       )}
 
+      <BookOverlay />
+      <ImportBookModal open={importModalOpen} onClose={() => setImportModalOpen(false)} />
       <AuthModal />
       <PlanLimitModal />
     </div>
