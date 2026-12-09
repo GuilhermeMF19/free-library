@@ -100,6 +100,8 @@ async def build_library_response(
         room_theme=library.room_theme,
         lighting_preset=library.lighting_preset,
         visibility=library.visibility,
+        public_slug=library.public_slug,
+        share_token=None if exclude_private_books else library.share_token,
         room_items=[RoomItemOut.model_validate(item) for item in room_items],
         shelves=[
             ShelfOut(

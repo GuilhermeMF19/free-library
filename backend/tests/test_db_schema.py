@@ -144,3 +144,11 @@ async def test_health_endpoint() -> None:
         response = await client.get("/api/health")
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
+
+
+def test_library_has_public_slug_column() -> None:
+    """Verify Library ORM model defines nullable unique public_slug column."""
+    columns = Library.__table__.columns
+    assert "public_slug" in columns
+    assert columns["public_slug"].nullable is True
+    assert columns["public_slug"].unique is True

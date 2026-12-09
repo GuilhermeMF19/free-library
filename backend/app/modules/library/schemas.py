@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -55,7 +56,9 @@ class LibraryResponse(BaseModel):
     name: str
     room_theme: str
     lighting_preset: str
-    visibility: str
+    visibility: Literal["private", "unlisted", "public"]
+    public_slug: str | None = None
+    share_token: str | None = None
     room_items: list[RoomItemOut]
     shelves: list[ShelfOut]
     books: list[BookSummaryOut]

@@ -62,6 +62,9 @@ class Library(Base):
     visibility: Mapped[str] = mapped_column(
         String(32), default="private", server_default="private", nullable=False
     )
+    public_slug: Mapped[str | None] = mapped_column(
+        String(80), unique=True, index=True, nullable=True
+    )
     share_token: Mapped[str | None] = mapped_column(
         String(128), unique=True, nullable=True
     )
