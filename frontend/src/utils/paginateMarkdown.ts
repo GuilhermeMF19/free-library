@@ -228,10 +228,10 @@ function paginateSection(sectionMd: string, targetSize: number): string[] {
     const additionLen = block.length + (currentParts.length > 0 ? 2 : 0);
 
     // Push current page if adding this block would exceed budget,
-    // or if we hit a major heading after already filling most of the page.
+    // or if we hit a major heading near the bottom of the page.
     if (
       currentParts.length > 0 &&
-      (currentLen + additionLen > targetSize || (isHeading && currentLen > targetSize * 0.55))
+      (currentLen + additionLen > targetSize || (isHeading && currentLen > targetSize * 0.8))
     ) {
       pageMarkdowns.push(currentParts.join('\n\n'));
       currentParts = [block];

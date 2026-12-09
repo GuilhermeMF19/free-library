@@ -18,7 +18,17 @@ export function BookFlipReader({
   targetPageSnippet,
   onEditClick,
 }: BookFlipReaderProps) {
-  const pages = useMemo(() => paginateMarkdown(book.content_md, 1050), [book.content_md]);
+  const [tocOpen, setTocOpen] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true,
+  );
+  const touchStartX = useRef<number | null>(null);
+
+  const charsPerPage = isDesktop ? 1150 : 750;
+  const pages = useMemo(
+    () => paginateMarkdown(book.content_md, charsPerPage),
+    [book.content_md, charsPerPage],
+  );
   const toc = useMemo(() => extractToc(pages), [pages]);
 
   const initialPage = useMemo(() => {
@@ -28,11 +38,6 @@ export function BookFlipReader({
 
   const [currentPage, setCurrentPage] = useState(initialPage);
   const [flipDirection, setFlipDirection] = useState<'next' | 'prev' | null>(null);
-  const [tocOpen, setTocOpen] = useState(false);
-  const [isDesktop, setIsDesktop] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth >= 768 : true,
-  );
-  const touchStartX = useRef<number | null>(null);
 
   useEffect(() => {
     setCurrentPage(initialPage);
@@ -103,12 +108,13 @@ export function BookFlipReader({
     }
   };
 
-  const flipClass =
-    flipDirection === 'next'
-      ? 'book-page-turn-next'
-      : flipDirection === 'prev'
-        ? 'book-page-turn-prev'
+  const leftFlipClass =
+    flipDirection === 'prev'
+      ? 'book-page-turn-prev'
+      : !isDesktop && flipDirection === 'next'
+        ? 'book-page-turn-next'
         : '';
+  const rightFlipClass = flipDirection === 'next' ? 'book-page-turn-next' : '';
 
   return (
     <div className="relative flex h-full flex-col justify-between gap-3">
@@ -185,11 +191,13 @@ export function BookFlipReader({
         onTouchEnd={handleTouchEnd}
       >
         <div
-          key={`spread-${leftIndex}`}
-          className={`grid h-full grid-cols-1 overflow-hidden rounded-2xl border border-amber-950/40 shadow-[0_25px_60px_rgba(0,0,0,0.75)] md:grid-cols-2 ${flipClass}`}
+          className="grid h-full grid-cols-1 overflow-hidden rounded-2xl border border-amber-950/40 shadow-[0_25px_60px_rgba(0,0,0,0.75)] md:grid-cols-2"
         >
           {/* Left / Single Page */}
-          <article className="book-paper-surface relative flex h-full flex-col justify-between overflow-y-auto border-b border-stone-300/60 p-6 md:border-b-0 md:border-r md:border-stone-300/70 md:p-8">
+          <article
+            key={`left-${leftIndex}`}
+            className={`book-paper-surface relative flex h-full flex-col justify-between overflow-y-auto border-b border-stone-300/60 p-6 md:border-b-0 md:border-r md:border-stone-300/70 md:p-8 ${leftFlipClass}`}
+          >
             <div
               className="book-prose font-serif"
               dangerouslySetInnerHTML={{
@@ -205,7 +213,10 @@ export function BookFlipReader({
           </article>
 
           {/* Right Page (Desktop two-page spread) */}
-          <article className="book-paper-surface relative hidden h-full flex-col justify-between overflow-y-auto p-8 md:flex">
+          <article
+            key={`right-${rightIndex}`}
+            className={`book-paper-surface relative hidden h-full flex-col justify-between overflow-y-auto p-8 md:flex ${rightFlipClass}`}
+          >
             {rightPage ? (
               <>
                 <div

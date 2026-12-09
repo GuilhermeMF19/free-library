@@ -48,12 +48,14 @@
 
 .book-page-turn-next {
   transform-origin: left center;
-  animation: pageFlipNext 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  backface-visibility: hidden;
+  animation: pageFlipNext 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .book-page-turn-prev {
   transform-origin: right center;
-  animation: pageFlipPrev 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  backface-visibility: hidden;
+  animation: pageFlipPrev 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Editorial Markdown typography inside reader and PDF view */
