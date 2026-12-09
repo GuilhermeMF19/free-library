@@ -17,7 +17,7 @@ PLAN_LIMITS: dict[str, PlanLimits] = {
     "free": PlanLimits(
         max_books=15,
         max_bookcases=1,
-        max_shelves=3,
+        max_shelves=4,
         max_furniture_items=2,
         max_themes=1,
         allowed_themes=frozenset({"nogueira_classica"}),

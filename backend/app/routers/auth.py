@@ -27,7 +27,7 @@ from app.schemas import (
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
-DEFAULT_SHELF_NAMES = ("Estudos Gerais", "Tecnologia", "Referências")
+DEFAULT_SHELF_NAMES = ("Estudos Gerais", "Tecnologia", "Referências", "Anotações")
 
 
 def _build_token_response(user: User) -> TokenResponse:

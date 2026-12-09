@@ -85,15 +85,16 @@ export function CameraRig({ cameraFocus }: CameraRigProps) {
     <OrbitControls
       ref={controlsRef}
       makeDefault
+      target={getCameraPreset('overview').target}
       enableDamping
       dampingFactor={0.08}
       enablePan={false}
       minDistance={minDistance}
       maxDistance={ROOM_BOUNDS.maxDistance}
-      minPolarAngle={0.35}
-      maxPolarAngle={Math.PI / 2 - 0.14}
-      minAzimuthAngle={0.18}
-      maxAzimuthAngle={Math.PI / 2 - 0.18}
+      minPolarAngle={0.3}
+      maxPolarAngle={Math.PI / 2 - 0.04}
+      minAzimuthAngle={0}
+      maxAzimuthAngle={Math.PI / 2}
       onStart={() => {
         transitioning.current = false;
       }}

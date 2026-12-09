@@ -36,6 +36,7 @@ export function ShelfDrawer({
   const [editingShelfId, setEditingShelfId] = useState<string | null>(null);
   const [draftName, setDraftName] = useState('');
   const [savingRename, setSavingRename] = useState(false);
+  const [movingBookId, setMovingBookId] = useState<string | null>(null);
   const [renameError, setRenameError] = useState<string | null>(null);
   const [expandedShelfId, setExpandedShelfId] = useState<string | null>(null);
   const wasOpenRef = useRef(false);
@@ -65,6 +66,17 @@ export function ShelfDrawer({
       setExpandedShelfId(library.shelves[0].id);
     }
   }, [open, initialShelfId, library?.shelves]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !editingShelfId) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, editingShelfId, onClose]);
 
   if (!open || !library) {
     return null;
@@ -111,6 +123,40 @@ export function ShelfDrawer({
       );
     } finally {
       setSavingRename(false);
+    }
+  };
+
+  const moveBookToShelf = async (bookId: string, targetShelfId: string) => {
+    const targetBook = library.books.find((b) => b.id === bookId);
+    if (!targetBook || targetBook.shelf_id === targetShelfId) return;
+
+    setMovingBookId(bookId);
+    setRenameError(null);
+    try {
+      if (mode === 'authenticated') {
+        await apiClient.updateBook(bookId, { shelf_id: targetShelfId });
+      }
+      const nextBooks = library.books.map((b) =>
+        b.id === bookId ? { ...b, shelf_id: targetShelfId } : b,
+      );
+      const countByShelf = new Map<string, number>();
+      for (const b of nextBooks) {
+        countByShelf.set(b.shelf_id, (countByShelf.get(b.shelf_id) ?? 0) + 1);
+      }
+      setLibrary({
+        ...library,
+        books: nextBooks,
+        shelves: library.shelves.map((s) => ({
+          ...s,
+          book_count: countByShelf.get(s.id) ?? 0,
+        })),
+      });
+    } catch (err) {
+      setRenameError(
+        err instanceof Error ? err.message : 'Não foi possível mover o livro.',
+      );
+    } finally {
+      setMovingBookId(null);
     }
   };
 
@@ -173,7 +219,11 @@ export function ShelfDrawer({
                 : roomItem?.slot_key ?? 'Estante';
             const shelfBooks = library.books
               .filter((b) => b.shelf_id === shelf.id)
-              .sort((a, b) => a.position_on_shelf - b.position_on_shelf);
+              .sort(
+                (a, b) =>
+                  a.position_on_shelf - b.position_on_shelf ||
+                  a.id.localeCompare(b.id),
+              );
             const overflow = Math.max(0, shelfBooks.length - MAX_VISIBLE_SPINES_PER_SHELF);
             const isExpanded = expandedShelfId === shelf.id;
             const isEditing = editingShelfId === shelf.id;
@@ -250,8 +300,13 @@ export function ShelfDrawer({
                       {roomItem && (
                         <button
                           type="button"
-                          onClick={() => setCameraFocus(roomItem.slot_key)}
-                          title="Focar na cena 3D"
+                          onClick={() => {
+                            setCameraFocus(roomItem.slot_key);
+                            if (typeof window !== 'undefined' && window.innerWidth < 768) {
+                              onClose();
+                            }
+                          }}
+                          title="Ver estante de frente no 3D"
                           aria-label={`Focar ${shelf.name}`}
                           className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-amber-300"
                         >
@@ -289,17 +344,36 @@ export function ShelfDrawer({
                                 </span>
                               )}
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                void openBook(book.id);
-                                onClose();
-                              }}
-                              className="inline-flex shrink-0 items-center gap-1 rounded-md bg-amber-500/15 px-2 py-1 text-[11px] font-medium text-amber-300 transition hover:bg-amber-500/25"
-                            >
-                              <BookOpen className="h-3 w-3" />
-                              Abrir
-                            </button>
+                              <div className="flex shrink-0 items-center gap-1.5">
+                                {sortedShelves.length > 1 && (
+                                  <select
+                                    aria-label={`Mover ${book.title} para outra prateleira`}
+                                    value={book.shelf_id}
+                                    disabled={movingBookId === book.id}
+                                    onChange={(e) =>
+                                      void moveBookToShelf(book.id, e.target.value)
+                                    }
+                                    className="max-w-[118px] rounded-md border border-zinc-700 bg-zinc-950 px-1.5 py-1 text-[10px] text-zinc-300 focus:border-amber-500/60 focus:outline-none disabled:opacity-50"
+                                  >
+                                    {sortedShelves.map((dest) => (
+                                      <option key={dest.id} value={dest.id}>
+                                        {dest.name}
+                                      </option>
+                                    ))}
+                                  </select>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    void openBook(book.id);
+                                    onClose();
+                                  }}
+                                  className="inline-flex shrink-0 items-center gap-1 rounded-md bg-amber-500/15 px-2 py-1 text-[11px] font-medium text-amber-300 transition hover:bg-amber-500/25"
+                                >
+                                  <BookOpen className="h-3 w-3" />
+                                  Abrir
+                                </button>
+                              </div>
                           </li>
                         ))}
                       </ul>

@@ -164,7 +164,7 @@ describe('AuthModal, DemoBanner e PlanLimitModal', () => {
         screen.getByText('Limite do Plano Gratuito Atingido'),
       ).toBeInTheDocument();
     });
-    expect(screen.getByText(/1 temas de ambiente/i)).toBeInTheDocument();
+    expect(screen.getByText(/1 tema de ambiente/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Entendi' }));
     expect(useLibraryStore.getState().planLimitModal).toBeNull();

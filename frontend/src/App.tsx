@@ -259,19 +259,43 @@ export function App() {
           <div className="pointer-events-none absolute inset-x-0 bottom-5 z-20 flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6">
             <div className="pointer-events-auto flex flex-wrap items-center gap-2">
               {isZoomedIn && (
-                <button
-                  type="button"
-                  onClick={() => setCameraFocus('overview')}
-                  className="inline-flex items-center gap-2 rounded-xl border border-amber-500/40 bg-zinc-950/90 px-3.5 py-2 text-xs font-medium text-amber-200 shadow-lg backdrop-blur-md transition hover:border-amber-400 hover:bg-zinc-900"
-                >
-                  <Maximize2 className="h-3.5 w-3.5 text-amber-400" />
-                  Vista Geral
-                  {focusLabel && (
-                    <span className="hidden text-[11px] text-zinc-400 sm:inline">
-                      · {focusLabel}
-                    </span>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setCameraFocus('overview')}
+                    className="inline-flex items-center gap-2 rounded-xl border border-amber-500/40 bg-zinc-950/90 px-3.5 py-2 text-xs font-medium text-amber-200 shadow-lg backdrop-blur-md transition hover:border-amber-400 hover:bg-zinc-900"
+                  >
+                    <Maximize2 className="h-3.5 w-3.5 text-amber-400" />
+                    Vista Geral
+                    {focusLabel && (
+                      <span className="hidden text-[11px] text-zinc-400 sm:inline">
+                        · {focusLabel}
+                      </span>
+                    )}
+                  </button>
+                  {cameraFocus?.startsWith('wall_') && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const focusedItem = library.room_items.find(
+                          (item) => item.slot_key === cameraFocus,
+                        );
+                        const firstShelf = focusedItem
+                          ? library.shelves.find(
+                              (s) => s.room_item_id === focusedItem.id,
+                            )
+                          : undefined;
+                        setShelfDrawerInitialId(firstShelf?.id ?? null);
+                        setShelfDrawerOpen(true);
+                        setCustomizerOpen(false);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-950/90 px-3 py-2 text-xs font-medium text-zinc-100 shadow-lg backdrop-blur-md transition hover:border-amber-500/50 hover:text-amber-200"
+                    >
+                      <Layers className="h-3.5 w-3.5 text-amber-400" />
+                      Organizar estante
+                    </button>
                   )}
-                </button>
+                </>
               )}
 
               <button

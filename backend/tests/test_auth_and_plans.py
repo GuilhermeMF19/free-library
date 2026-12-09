@@ -109,8 +109,8 @@ async def test_register_auto_provisions_single_library_with_default_bookcase_and
         .order_by(Shelf.position_index)
     )
     shelves = shelves_result.scalars().all()
-    assert len(shelves) == 3
-    assert [s.name for s in shelves] == ["Estudos Gerais", "Tecnologia", "Referências"]
+    assert len(shelves) == 4
+    assert [s.name for s in shelves] == ["Estudos Gerais", "Tecnologia", "Referências", "Anotações"]
     assert all(s.room_item_id == bookcase.id for s in shelves)
 
 
@@ -256,7 +256,7 @@ async def test_plan_limits_and_exception_handler(client: AsyncClient) -> None:
     """Verify PLAN_LIMITS values and PlanLimitExceededError -> 403 JSON format."""
     assert PLAN_LIMITS["free"].max_books == 15
     assert PLAN_LIMITS["free"].max_bookcases == 1
-    assert PLAN_LIMITS["free"].max_shelves == 3
+    assert PLAN_LIMITS["free"].max_shelves == 4
     assert PLAN_LIMITS["free"].max_furniture_items == 2
     assert PLAN_LIMITS["free"].max_themes == 1
 

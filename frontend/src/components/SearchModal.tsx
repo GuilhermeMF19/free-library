@@ -11,24 +11,6 @@ interface SearchModalProps {
   onClose: () => void;
 }
 
-const MATCH_TYPE_META: Record<
-  SearchHitDTO['match_type'],
-  { label: string; badgeClass: string }
-> = {
-  hybrid: {
-    label: 'híbrida',
-    badgeClass: 'border-amber-500/40 bg-amber-500/15 text-amber-300',
-  },
-  fts: {
-    label: 'FTS',
-    badgeClass: 'border-sky-500/40 bg-sky-500/15 text-sky-300',
-  },
-  vector: {
-    label: 'vetorial',
-    badgeClass: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300',
-  },
-};
-
 function sanitizeHighlight(html: string): string {
   return DOMPurify.sanitize(html ?? '', {
     ALLOWED_TAGS: ['mark'],
@@ -63,7 +45,16 @@ export function SearchModal({ open, onClose }: SearchModalProps) {
   );
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      requestIdRef.current += 1;
+      setQuery('');
+      setHits([]);
+      setTotal(0);
+      setLoading(false);
+      setError(null);
+      setHasSearched(false);
+      return;
+    }
     const focusTimer = window.setTimeout(() => {
       inputRef.current?.focus();
     }, 0);
@@ -83,7 +74,16 @@ export function SearchModal({ open, onClose }: SearchModalProps) {
   }, [open, onClose]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      requestIdRef.current += 1;
+      setQuery('');
+      setHits([]);
+      setTotal(0);
+      setLoading(false);
+      setError(null);
+      setHasSearched(false);
+      return;
+    }
 
     const trimmed = query.trim();
     if (!trimmed) {
@@ -199,10 +199,10 @@ export function SearchModal({ open, onClose }: SearchModalProps) {
                 <Sparkles className="h-5 w-5" />
               </div>
               <p className="text-sm font-medium text-zinc-200">
-                Busca Híbrida de Conhecimentos
+                Pesquisar nos seus Livros
               </p>
               <p className="max-w-md text-xs text-zinc-400">
-                Digite termos exatos ou ideias semânticas para localizar trechos
+                Busque por assunto, conceito ou palavra-chave para encontrar trechos
                 {mode === 'demo' ? ' no acervo de demonstração' : ' na sua biblioteca'}.
               </p>
             </div>
@@ -228,7 +228,6 @@ export function SearchModal({ open, onClose }: SearchModalProps) {
               <ul className="space-y-2">
                 {hits.map((hit, idx) => {
                   const shelfName = shelfById.get(hit.shelf_id)?.name ?? 'Prateleira';
-                  const matchMeta = MATCH_TYPE_META[hit.match_type] ?? MATCH_TYPE_META.hybrid;
                   const safeHighlight = sanitizeHighlight(hit.highlight);
 
                   return (
@@ -238,17 +237,10 @@ export function SearchModal({ open, onClose }: SearchModalProps) {
                         onClick={() => handleSelectHit(hit)}
                         className="group flex w-full flex-col gap-1.5 rounded-xl border border-zinc-800/90 bg-zinc-900/50 p-3.5 text-left transition hover:border-amber-500/50 hover:bg-zinc-900"
                       >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex min-w-0 items-center gap-2">
-                            <BookOpen className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-                            <span className="truncate text-sm font-semibold text-zinc-100 group-hover:text-amber-200">
-                              {hit.title}
-                            </span>
-                          </div>
-                          <span
-                            className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium ${matchMeta.badgeClass}`}
-                          >
-                            {matchMeta.label}
+                        <div className="flex min-w-0 items-center gap-2">
+                          <BookOpen className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                          <span className="truncate text-sm font-semibold text-zinc-100 group-hover:text-amber-200">
+                            {hit.title}
                           </span>
                         </div>
 
