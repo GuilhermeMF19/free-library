@@ -497,7 +497,7 @@ async def test_user_cannot_read_or_modify_another_users_book(client: AsyncClient
 
 
 def test_extract_document_content_normalizes_txt_formfeed_and_whitespace():
-    from app.modules.books.importers import extract_document_content
+    from app.modules.books.usecases import _extract_document_content as extract_document_content
 
     raw = "Primeiro parágrafo.\n\n\n\nSegundo parágrafo.\fPágina dois.\n"
     title, content_md, source_type = extract_document_content(
@@ -512,7 +512,7 @@ def test_extract_document_content_normalizes_txt_formfeed_and_whitespace():
 
 
 def test_extract_pdf_text_collapses_layout_spaces_and_keeps_page_breaks():
-    from app.modules.books.importers import _clean_extracted_pdf_page
+    from app.modules.books.usecases import _clean_extracted_pdf_page
 
     noisy = "   Capítulo   1   Introdução   \n\n\n   •   Primeiro   item  \n   Texto   com   espaços   largos.   "
     cleaned = _clean_extracted_pdf_page(noisy)
