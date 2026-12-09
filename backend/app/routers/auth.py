@@ -13,7 +13,7 @@ from app.schemas import (
     TokenResponse,
     UserResponse,
 )
-from app.usecases.auth import (
+from app.modules.auth.usecases import (
     login_user,
     refresh_user_tokens,
     register_user,

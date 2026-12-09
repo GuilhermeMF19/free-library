@@ -15,7 +15,7 @@ from app.schemas import (
     ShelfOut,
     ShelfRenameRequest,
 )
-from app.usecases.library import (
+from app.modules.library.usecases import (
     ShelfNotEmptyError,
     delete_room_slot as delete_room_slot_uc,
     get_user_library,

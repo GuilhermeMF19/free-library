@@ -23,7 +23,7 @@ from app.schemas import (
     BookSummaryOut,
     BookUpdateRequest,
 )
-from app.usecases.books import (
+from app.modules.books.usecases import (
     BookIndexingHook,
     create_book as create_book_uc,
     delete_book as delete_book_uc,

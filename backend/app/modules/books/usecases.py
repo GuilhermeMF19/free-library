@@ -19,7 +19,7 @@ from app.modules.books.schemas import (
 from app.modules.library.schemas import BookSummaryOut
 from app.services.importers import ImportValidationError, extract_document_content
 from app.services.text import build_portuguese_tsvector
-from app.usecases.library import get_user_library_row
+from app.modules.library.usecases import get_user_library_row
 
 BookIndexingHook = Callable[[UUID], Awaitable[None] | None]
 

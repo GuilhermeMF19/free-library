@@ -13,8 +13,8 @@ from app.modules.search.schemas import SearchResponse
 from app.seed import DEMO_PREMIUM_EMAIL
 from app.services.embeddings import EmbeddingProvider
 from app.services.search import hybrid_search
-from app.usecases.library import build_library_response
-from app.usecases.search import build_search_response
+from app.modules.library.usecases import build_library_response
+from app.modules.search.usecases import build_search_response
 
 
 async def get_demo_library_row(db: AsyncSession) -> Library:

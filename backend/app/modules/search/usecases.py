@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.search.schemas import SearchHitOut, SearchResponse
 from app.services.embeddings import EmbeddingProvider
 from app.services.search import SearchHit, hybrid_search
-from app.usecases.library import get_user_library_row
+from app.modules.library.usecases import get_user_library_row
 
 
 def build_search_response(query: str, hits: list[SearchHit]) -> SearchResponse:

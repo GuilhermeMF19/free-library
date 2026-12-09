@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.routers.search import get_request_embedding_provider
 from app.schemas import BookDetailOut, LibraryResponse, SearchResponse
-from app.usecases.demo import (
+from app.modules.demo.usecases import (
     get_demo_book as get_demo_book_uc,
     get_demo_library as get_demo_library_uc,
     search_demo_library as search_demo_library_uc,
