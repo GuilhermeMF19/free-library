@@ -31,7 +31,11 @@ export function CameraRig({ cameraFocus }: CameraRigProps) {
     const clamped = clampCameraZoom(preset.position, preset.target);
     desiredPos.current.set(...clamped.position);
     desiredTarget.current.set(...clamped.target);
-    desiredZoom.current = cameraFocus?.startsWith('wall_') ? 2.15 : 1;
+    desiredZoom.current = cameraFocus?.startsWith('wall_')
+      ? typeof window !== 'undefined' && window.innerWidth < 640
+        ? 1.55
+        : 1.95
+      : 1;
     transitioning.current = true;
   }, [cameraFocus]);
 
@@ -97,7 +101,8 @@ export function CameraRig({ cameraFocus }: CameraRigProps) {
       target={getCameraPreset('overview').target}
       enableDamping
       dampingFactor={0.08}
-      enablePan={false}
+      enablePan
+      screenSpacePanning
       minDistance={minDistance}
       maxDistance={ROOM_BOUNDS.maxDistance}
       minPolarAngle={0.3}

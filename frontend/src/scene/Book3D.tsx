@@ -99,12 +99,12 @@ function getSpineTexture(
   ctx.shadowBlur = 4;
   ctx.shadowOffsetY = 1;
   ctx.font = isClassic
-    ? '700 28px Georgia, serif'
-    : '700 26px Inter, system-ui, sans-serif';
+    ? '900 36px Georgia, serif'
+    : '900 34px Inter, system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  const truncated = title.length > 28 ? `${title.slice(0, 26)}…` : title;
-  ctx.fillText(truncated, 0, 0, 470);
+  const truncated = title.length > 24 ? `${title.slice(0, 22)}…` : title;
+  ctx.fillText(truncated, 0, 0, 500);
   ctx.restore();
 
   const texture = new THREE.CanvasTexture(canvas);
@@ -256,17 +256,16 @@ export function Book3D({
 
       {isPulledOut && (
         <Html
-          position={[0, height / 2 + 0.1, depth / 2 + 0.02]}
+          position={[0, height / 2 + 0.12, depth / 2 + 0.02]}
           center
           zIndexRange={[10, 0]}
-          distanceFactor={4.5}
           style={{ pointerEvents: 'none' }}
         >
-          <div className="max-w-[190px] rounded-lg border border-amber-500/40 bg-zinc-950/95 px-2.5 py-1 text-center text-[11px] leading-tight font-medium text-zinc-100 shadow-xl backdrop-blur-md">
-            <span className="line-clamp-2">{book.title}</span>
+          <div className="w-max max-w-[220px] rounded-lg border border-amber-500/50 bg-zinc-950/95 px-3 py-1.5 text-center text-xs leading-snug font-medium text-zinc-100 shadow-2xl backdrop-blur-md">
+            <span>{book.title}</span>
             {isTouchSelected && (
-              <span className="mt-0.5 block text-[10px] text-amber-400">
-                toque novamente para abrir
+              <span className="mt-0.5 block text-[10px] font-normal text-amber-400">
+                Toque novamente para abrir
               </span>
             )}
           </div>
