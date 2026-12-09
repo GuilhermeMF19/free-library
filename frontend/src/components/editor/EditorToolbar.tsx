@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Editor } from '@tiptap/react';
+import { type Editor, useEditorState } from '@tiptap/react';
 import {
   Bold,
   CheckSquare,
@@ -25,29 +25,50 @@ const baseBtnClass =
 const activeBtnClass = 'bg-amber-500/20 text-amber-300';
 
 export function EditorToolbar({ editor }: EditorToolbarProps) {
-  const [linkOpen, setLinkOpen] = useState(false);
-  const [linkUrl, setLinkUrl] = useState('');
-
   if (!editor) {
     return null;
   }
 
-  const currentHeading = editor.isActive('heading', { level: 1 })
-    ? 'h1'
-    : editor.isActive('heading', { level: 2 })
-      ? 'h2'
-      : editor.isActive('heading', { level: 3 })
-        ? 'h3'
-        : 'paragraph';
+  return <EditorToolbarContent editor={editor} />;
+}
+
+function EditorToolbarContent({ editor }: { editor: Editor }) {
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [linkUrl, setLinkUrl] = useState('');
+
+  const state = useEditorState({
+    editor,
+    selector: ({ editor: activeEditor }) => ({
+      canUndo: activeEditor.can().undo(),
+      canRedo: activeEditor.can().redo(),
+      currentHeading: activeEditor.isActive('heading', { level: 1 })
+        ? 'h1'
+        : activeEditor.isActive('heading', { level: 2 })
+          ? 'h2'
+          : activeEditor.isActive('heading', { level: 3 })
+            ? 'h3'
+            : 'paragraph',
+      isBold: activeEditor.isActive('bold'),
+      isItalic: activeEditor.isActive('italic'),
+      isStrike: activeEditor.isActive('strike'),
+      isBulletList: activeEditor.isActive('bulletList'),
+      isOrderedList: activeEditor.isActive('orderedList'),
+      isTaskList: activeEditor.isActive('taskList'),
+      isBlockquote: activeEditor.isActive('blockquote'),
+      isCodeBlock: activeEditor.isActive('codeBlock'),
+      isLink: activeEditor.isActive('link'),
+      isTable: activeEditor.isActive('table'),
+    }),
+  });
 
   const handleStyleChange = (value: string) => {
     const chain = editor.chain().focus();
     if (value === 'h1') {
-      chain.toggleHeading({ level: 1 }).run();
+      chain.setHeading({ level: 1 }).run();
     } else if (value === 'h2') {
-      chain.toggleHeading({ level: 2 }).run();
+      chain.setHeading({ level: 2 }).run();
     } else if (value === 'h3') {
-      chain.toggleHeading({ level: 3 }).run();
+      chain.setHeading({ level: 3 }).run();
     } else {
       chain.setParagraph().run();
     }
@@ -77,8 +98,6 @@ export function EditorToolbar({ editor }: EditorToolbarProps) {
     setLinkOpen(false);
   };
 
-  const inTable = editor.isActive('table');
-
   return (
     <div className="flex flex-col gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900/80 px-2.5 py-1.5">
       <div className="flex flex-wrap items-center gap-1">
@@ -87,7 +106,7 @@ export function EditorToolbar({ editor }: EditorToolbarProps) {
           type="button"
           aria-label="Desfazer"
           title="Desfazer"
-          disabled={!editor.can().undo()}
+          disabled={!state.canUndo}
           onClick={() => editor.chain().focus().undo().run()}
           className={baseBtnClass}
         >
@@ -97,7 +116,7 @@ export function EditorToolbar({ editor }: EditorToolbarProps) {
           type="button"
           aria-label="Refazer"
           title="Refazer"
-          disabled={!editor.can().redo()}
+          disabled={!state.canRedo}
           onClick={() => editor.chain().focus().redo().run()}
           className={baseBtnClass}
         >
@@ -110,7 +129,7 @@ export function EditorToolbar({ editor }: EditorToolbarProps) {
         <select
           aria-label="Estilo do texto"
           title="Estilo do texto"
-          value={currentHeading}
+          value={state.currentHeading}
           onChange={(e) => handleStyleChange(e.target.value)}
           className="rounded-lg border border-zinc-800 bg-zinc-950 px-2 py-1 text-xs text-zinc-200 focus:border-amber-500 focus:outline-none"
         >
@@ -128,7 +147,7 @@ export function EditorToolbar({ editor }: EditorToolbarProps) {
           aria-label="Negrito"
           title="Negrito"
           onClick={() => editor.chain().focus().toggleBold().run()}
-          className={`${baseBtnClass} ${editor.isActive('bold') ? activeBtnClass : ''}`}
+          className={`${baseBtnClass} ${state.isBold ? activeBtnClass : ''}`}
         >
           <Bold className="h-3.5 w-3.5" />
         </button>
@@ -137,7 +156,7 @@ export function EditorToolbar({ editor }: EditorToolbarProps) {
           aria-label="Itálico"
           title="Itálico"
           onClick={() => editor.chain().focus().toggleItalic().run()}
-          className={`${baseBtnClass} ${editor.isActive('italic') ? activeBtnClass : ''}`}
+          className={`${baseBtnClass} ${state.isItalic ? activeBtnClass : ''}`}
         >
           <Italic className="h-3.5 w-3.5" />
         </button>
@@ -146,7 +165,7 @@ export function EditorToolbar({ editor }: EditorToolbarProps) {
           aria-label="Tachado"
           title="Tachado"
           onClick={() => editor.chain().focus().toggleStrike().run()}
-          className={`${baseBtnClass} ${editor.isActive('strike') ? activeBtnClass : ''}`}
+          className={`${baseBtnClass} ${state.isStrike ? activeBtnClass : ''}`}
         >
           <Strikethrough className="h-3.5 w-3.5" />
         </button>
@@ -159,7 +178,7 @@ export function EditorToolbar({ editor }: EditorToolbarProps) {
           aria-label="Lista"
           title="Lista"
           onClick={() => editor.chain().focus().toggleBulletList().run()}
-          className={`${baseBtnClass} ${editor.isActive('bulletList') ? activeBtnClass : ''}`}
+          className={`${baseBtnClass} ${state.isBulletList ? activeBtnClass : ''}`}
         >
           <List className="h-3.5 w-3.5" />
         </button>
@@ -168,7 +187,7 @@ export function EditorToolbar({ editor }: EditorToolbarProps) {
           aria-label="Lista numerada"
           title="Lista numerada"
           onClick={() => editor.chain().focus().toggleOrderedList().run()}
-          className={`${baseBtnClass} ${editor.isActive('orderedList') ? activeBtnClass : ''}`}
+          className={`${baseBtnClass} ${state.isOrderedList ? activeBtnClass : ''}`}
         >
           <ListOrdered className="h-3.5 w-3.5" />
         </button>
@@ -177,7 +196,7 @@ export function EditorToolbar({ editor }: EditorToolbarProps) {
           aria-label="Checklist"
           title="Checklist"
           onClick={() => editor.chain().focus().toggleTaskList().run()}
-          className={`${baseBtnClass} ${editor.isActive('taskList') ? activeBtnClass : ''}`}
+          className={`${baseBtnClass} ${state.isTaskList ? activeBtnClass : ''}`}
         >
           <CheckSquare className="h-3.5 w-3.5" />
         </button>
@@ -190,7 +209,7 @@ export function EditorToolbar({ editor }: EditorToolbarProps) {
           aria-label="Citação"
           title="Citação"
           onClick={() => editor.chain().focus().toggleBlockquote().run()}
-          className={`${baseBtnClass} ${editor.isActive('blockquote') ? activeBtnClass : ''}`}
+          className={`${baseBtnClass} ${state.isBlockquote ? activeBtnClass : ''}`}
         >
           <Quote className="h-3.5 w-3.5" />
         </button>
@@ -199,7 +218,7 @@ export function EditorToolbar({ editor }: EditorToolbarProps) {
           aria-label="Bloco de código"
           title="Bloco de código"
           onClick={() => editor.chain().focus().toggleCodeBlock().run()}
-          className={`${baseBtnClass} ${editor.isActive('codeBlock') ? activeBtnClass : ''}`}
+          className={`${baseBtnClass} ${state.isCodeBlock ? activeBtnClass : ''}`}
         >
           <Code className="h-3.5 w-3.5" />
         </button>
@@ -210,7 +229,7 @@ export function EditorToolbar({ editor }: EditorToolbarProps) {
           aria-label="Link"
           title="Link"
           onClick={handleToggleLinkPopover}
-          className={`${baseBtnClass} ${editor.isActive('link') || linkOpen ? activeBtnClass : ''}`}
+          className={`${baseBtnClass} ${state.isLink || linkOpen ? activeBtnClass : ''}`}
         >
           <Link2 className="h-3.5 w-3.5" />
         </button>
@@ -223,12 +242,12 @@ export function EditorToolbar({ editor }: EditorToolbarProps) {
           onClick={() =>
             editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
           }
-          className={`${baseBtnClass} ${inTable ? activeBtnClass : ''}`}
+          className={`${baseBtnClass} ${state.isTable ? activeBtnClass : ''}`}
         >
           <Table className="h-3.5 w-3.5" />
         </button>
 
-        {inTable && (
+        {state.isTable && (
           <div className="flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-950 px-1.5 py-0.5 text-[11px]">
             <button
               type="button"
