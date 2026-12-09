@@ -131,46 +131,51 @@ export function App() {
           </div>
         )}
 
-        {/* Bottom-left Vista Geral button when zoomed onto a bookcase/area */}
-        {library && isZoomedIn && (
-          <div className="absolute bottom-5 left-4 z-20 flex items-center gap-2 sm:left-6">
-            <button
-              type="button"
-              onClick={() => setCameraFocus('overview')}
-              className="inline-flex items-center gap-2 rounded-xl border border-amber-500/40 bg-zinc-950/90 px-3.5 py-2 text-xs font-medium text-amber-200 shadow-lg backdrop-blur-md transition hover:border-amber-400 hover:bg-zinc-900"
-            >
-              <Maximize2 className="h-3.5 w-3.5 text-amber-400" />
-              Vista Geral
-              {focusLabel && (
-                <span className="hidden text-[11px] text-zinc-400 sm:inline">
-                  · {focusLabel}
-                </span>
-              )}
-            </button>
-          </div>
-        )}
+        {/* Bottom HUD: Vista Geral (when zoomed) and quick theme switcher */}
+        {library && (isZoomedIn || themesList.length > 0) && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-5 z-20 flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6">
+            {isZoomedIn && (
+              <button
+                type="button"
+                onClick={() => setCameraFocus('overview')}
+                className="pointer-events-auto inline-flex items-center gap-2 rounded-xl border border-amber-500/40 bg-zinc-950/90 px-3.5 py-2 text-xs font-medium text-amber-200 shadow-lg backdrop-blur-md transition hover:border-amber-400 hover:bg-zinc-900"
+              >
+                <Maximize2 className="h-3.5 w-3.5 text-amber-400" />
+                Vista Geral
+                {focusLabel && (
+                  <span className="hidden text-[11px] text-zinc-400 sm:inline">
+                    · {focusLabel}
+                  </span>
+                )}
+              </button>
+            )}
 
-        {/* Bottom-right quick theme switcher */}
-        {library && themesList.length > 0 && (
-          <div className="absolute bottom-5 right-4 z-20 flex items-center gap-1.5 rounded-2xl border border-zinc-800/80 bg-zinc-950/85 p-1.5 backdrop-blur-md sm:right-6">
-            <Palette className="ml-1.5 h-3.5 w-3.5 text-amber-400" />
-            {themesList.map((theme) => {
-              const active = library.room_theme === theme.key;
-              return (
-                <button
-                  key={theme.key}
-                  type="button"
-                  onClick={() => void setTheme({ room_theme: theme.key })}
-                  className={`rounded-xl px-2.5 py-1 text-[11px] font-medium transition ${
-                    active
-                      ? 'bg-amber-500/20 text-amber-300'
-                      : 'text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200'
-                  }`}
-                >
-                  {theme.name}
-                </button>
-              );
-            })}
+            {themesList.length > 0 && (
+              <div
+                className={`pointer-events-auto ml-auto flex-wrap items-center gap-1.5 rounded-2xl border border-zinc-800/80 bg-zinc-950/85 p-1.5 backdrop-blur-md ${
+                  isZoomedIn ? 'hidden sm:flex' : 'flex'
+                }`}
+              >
+                <Palette className="ml-1.5 h-3.5 w-3.5 text-amber-400" />
+                {themesList.map((theme) => {
+                  const active = library.room_theme === theme.key;
+                  return (
+                    <button
+                      key={theme.key}
+                      type="button"
+                      onClick={() => void setTheme({ room_theme: theme.key })}
+                      className={`rounded-xl px-2.5 py-1 text-[11px] font-medium transition ${
+                        active
+                          ? 'bg-amber-500/20 text-amber-300'
+                          : 'text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200'
+                      }`}
+                    >
+                      {theme.name}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
       </main>

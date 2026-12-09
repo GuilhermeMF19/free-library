@@ -144,6 +144,19 @@ function clampValue(value: number, min: number, max: number): number {
 }
 
 /**
+ * Minimum OrbitControls distance compatible with both ROOM_BOUNDS.minDistance
+ * and the nearest external camera coordinate for a given target.
+ */
+export function getMinCameraDistanceForTarget(target: Vec3): number {
+  const distToExternalBounds = Math.hypot(
+    Math.max(0, ROOM_BOUNDS.minExternalCoord - target[0]),
+    Math.max(0, ROOM_BOUNDS.minCameraY - target[1]),
+    Math.max(0, ROOM_BOUNDS.minExternalCoord - target[2]),
+  );
+  return Math.max(ROOM_BOUNDS.minDistance, distToExternalBounds);
+}
+
+/**
  * Ensures the camera always stays external to the isometric cutaway room,
  * above the floor plane, and within min/max zoom distance.
  */
@@ -157,6 +170,39 @@ export function clampCameraZoom(
     clampValue(target[2], -3.4, 3.0),
   ];
 
+  const rawDx = position[0] - clampedTarget[0];
+  const rawDy = position[1] - clampedTarget[1];
+  const rawDz = position[2] - clampedTarget[2];
+  const rawDist = Math.hypot(rawDx, rawDy, rawDz);
+
+  // When the camera is in the external (+X, +Y, +Z) viewing octant relative to target,
+  // clamp along the viewing ray so zooming in/out never snaps x/z laterally.
+  if (rawDist >= 0.0001 && rawDx > 0 && rawDy > 0 && rawDz > 0) {
+    const ux = rawDx / rawDist;
+    const uy = rawDy / rawDist;
+    const uz = rawDz / rawDist;
+
+    const minDistX = (ROOM_BOUNDS.minExternalCoord - clampedTarget[0]) / ux;
+    const minDistY = (ROOM_BOUNDS.minCameraY - clampedTarget[1]) / uy;
+    const minDistZ = (ROOM_BOUNDS.minExternalCoord - clampedTarget[2]) / uz;
+    const rayMinDist = Math.max(ROOM_BOUNDS.minDistance, minDistX, minDistY, minDistZ);
+
+    if (rayMinDist <= ROOM_BOUNDS.maxDistance) {
+      const clampedDist = clampValue(rawDist, rayMinDist, ROOM_BOUNDS.maxDistance);
+      return {
+        position: [
+          clampedTarget[0] + ux * clampedDist,
+          clampedTarget[1] + uy * clampedDist,
+          clampedTarget[2] + uz * clampedDist,
+        ],
+        target: clampedTarget,
+      };
+    }
+  }
+
+  // Fallback for positions behind back walls, below floor, or steep grazing angles:
+  // clamp to external bounds first, then enforce [minDistance, maxDistance]
+  // without pushing any axis back inside the external bounds.
   let px = Math.max(position[0], ROOM_BOUNDS.minExternalCoord);
   let py = Math.max(position[1], ROOM_BOUNDS.minCameraY);
   let pz = Math.max(position[2], ROOM_BOUNDS.minExternalCoord);
@@ -175,19 +221,60 @@ export function clampCameraZoom(
 
   if (dist < ROOM_BOUNDS.minDistance) {
     const scale = ROOM_BOUNDS.minDistance / dist;
-    px = clampedTarget[0] + dx * scale;
-    py = clampedTarget[1] + dy * scale;
-    pz = clampedTarget[2] + dz * scale;
+    let nextX = clampedTarget[0] + dx * scale;
+    let nextY = clampedTarget[1] + dy * scale;
+    let nextZ = clampedTarget[2] + dz * scale;
+
+    let pinX = false;
+    let pinY = false;
+    let pinZ = false;
+
+    for (let iter = 0; iter < 3; iter++) {
+      const newPinX: boolean = pinX || nextX < ROOM_BOUNDS.minExternalCoord;
+      const newPinY: boolean = pinY || nextY < ROOM_BOUNDS.minCameraY;
+      const newPinZ: boolean = pinZ || nextZ < ROOM_BOUNDS.minExternalCoord;
+      if (!newPinX && !newPinY && !newPinZ) break;
+      if (iter > 0 && newPinX === pinX && newPinY === pinY && newPinZ === pinZ) break;
+
+      pinX = newPinX;
+      pinY = newPinY;
+      pinZ = newPinZ;
+
+      const fx = pinX ? ROOM_BOUNDS.minExternalCoord - clampedTarget[0] : dx;
+      const fy = pinY ? ROOM_BOUNDS.minCameraY - clampedTarget[1] : dy;
+      const fz = pinZ ? ROOM_BOUNDS.minExternalCoord - clampedTarget[2] : dz;
+
+      const fixedSq =
+        (pinX ? fx * fx : 0) + (pinY ? fy * fy : 0) + (pinZ ? fz * fz : 0);
+      const freeSq =
+        (pinX ? 0 : fx * fx) + (pinY ? 0 : fy * fy) + (pinZ ? 0 : fz * fz);
+      const targetFreeSq = Math.max(
+        0,
+        ROOM_BOUNDS.minDistance * ROOM_BOUNDS.minDistance - fixedSq,
+      );
+
+      if (freeSq > 0.0001) {
+        const freeScale = Math.sqrt(targetFreeSq / freeSq);
+        nextX = clampedTarget[0] + (pinX ? fx : fx * freeScale);
+        nextY = clampedTarget[1] + (pinY ? fy : fy * freeScale);
+        nextZ = clampedTarget[2] + (pinZ ? fz : fz * freeScale);
+      } else {
+        nextX = pinX ? ROOM_BOUNDS.minExternalCoord : clampedTarget[0] + fx;
+        nextZ = pinZ ? ROOM_BOUNDS.minExternalCoord : clampedTarget[2] + fz;
+        nextY = Math.max(ROOM_BOUNDS.minCameraY, clampedTarget[1] + Math.sqrt(targetFreeSq));
+        break;
+      }
+    }
+
+    px = nextX;
+    py = nextY;
+    pz = nextZ;
   } else if (dist > ROOM_BOUNDS.maxDistance) {
     const scale = ROOM_BOUNDS.maxDistance / dist;
-    px = clampedTarget[0] + dx * scale;
-    py = clampedTarget[1] + dy * scale;
-    pz = clampedTarget[2] + dz * scale;
+    px = Math.max(clampedTarget[0] + dx * scale, ROOM_BOUNDS.minExternalCoord);
+    py = Math.max(clampedTarget[1] + dy * scale, ROOM_BOUNDS.minCameraY);
+    pz = Math.max(clampedTarget[2] + dz * scale, ROOM_BOUNDS.minExternalCoord);
   }
-
-  px = Math.max(px, ROOM_BOUNDS.minExternalCoord);
-  py = Math.max(py, ROOM_BOUNDS.minCameraY);
-  pz = Math.max(pz, ROOM_BOUNDS.minExternalCoord);
 
   return {
     position: [px, py, pz],

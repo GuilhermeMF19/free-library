@@ -5,6 +5,7 @@ import {
   SLOT_TRANSFORMS,
   clampCameraZoom,
   getCameraPreset,
+  getMinCameraDistanceForTarget,
   type RoomSlotKey,
 } from '../scene/slotLayout';
 
@@ -131,5 +132,70 @@ describe('scene slotLayout & external camera constraints', () => {
       tooFar.position[2] - tooFar.target[2],
     );
     expect(farDist).toBeLessThanOrEqual(ROOM_BOUNDS.maxDistance + 0.001);
+  });
+
+  it('enforces minDistance without lateral x/z snap on seating and wall_left_1 zoom clamping', () => {
+    // 1. Seating (+X/+Z target): close position on the interior side must still satisfy minDistance and external bounds
+    const seating = getCameraPreset('seating');
+    const seatingInterior = clampCameraZoom([1.5, 1.9, 1.5], seating.target);
+    expect(seatingInterior.position[0]).toBeGreaterThanOrEqual(ROOM_BOUNDS.minExternalCoord);
+    expect(seatingInterior.position[1]).toBeGreaterThanOrEqual(ROOM_BOUNDS.minCameraY);
+    expect(seatingInterior.position[2]).toBeGreaterThanOrEqual(ROOM_BOUNDS.minExternalCoord);
+    const seatingDist = Math.hypot(
+      seatingInterior.position[0] - seatingInterior.target[0],
+      seatingInterior.position[1] - seatingInterior.target[1],
+      seatingInterior.position[2] - seatingInterior.target[2],
+    );
+    expect(seatingDist).toBeGreaterThanOrEqual(ROOM_BOUNDS.minDistance - 0.001);
+
+    // Seating zoom-in along preset ray stops at minDistance with exact ray direction preserved
+    const sx = seating.position[0] - seating.target[0];
+    const sy = seating.position[1] - seating.target[1];
+    const sz = seating.position[2] - seating.target[2];
+    const sDist = Math.hypot(sx, sy, sz);
+    const seatingZoomIn = clampCameraZoom(
+      [
+        seating.target[0] + (sx / sDist) * 1.5,
+        seating.target[1] + (sy / sDist) * 1.5,
+        seating.target[2] + (sz / sDist) * 1.5,
+      ],
+      seating.target,
+    );
+    const szDist = Math.hypot(
+      seatingZoomIn.position[0] - seatingZoomIn.target[0],
+      seatingZoomIn.position[1] - seatingZoomIn.target[1],
+      seatingZoomIn.position[2] - seatingZoomIn.target[2],
+    );
+    expect(szDist).toBeCloseTo(ROOM_BOUNDS.minDistance, 3);
+    expect((seatingZoomIn.position[0] - seatingZoomIn.target[0]) / szDist).toBeCloseTo(sx / sDist, 4);
+    expect((seatingZoomIn.position[2] - seatingZoomIn.target[2]) / szDist).toBeCloseTo(sz / sDist, 4);
+
+    // 2. wall_left_1 (-X wall target): zooming in along preset ray clamps smoothly along the ray without lateral x/z snap
+    const wallLeft = getCameraPreset('wall_left_1');
+    const wx = wallLeft.position[0] - wallLeft.target[0];
+    const wy = wallLeft.position[1] - wallLeft.target[1];
+    const wz = wallLeft.position[2] - wallLeft.target[2];
+    const wDist = Math.hypot(wx, wy, wz);
+    const wallZoomIn = clampCameraZoom(
+      [
+        wallLeft.target[0] + (wx / wDist) * 4.2,
+        wallLeft.target[1] + (wy / wDist) * 4.2,
+        wallLeft.target[2] + (wz / wDist) * 4.2,
+      ],
+      wallLeft.target,
+    );
+    expect(wallZoomIn.position[0]).toBeGreaterThanOrEqual(ROOM_BOUNDS.minExternalCoord - 0.0001);
+    expect(wallZoomIn.position[1]).toBeGreaterThanOrEqual(ROOM_BOUNDS.minCameraY - 0.0001);
+    expect(wallZoomIn.position[2]).toBeGreaterThanOrEqual(ROOM_BOUNDS.minExternalCoord - 0.0001);
+    const wzDist = Math.hypot(
+      wallZoomIn.position[0] - wallZoomIn.target[0],
+      wallZoomIn.position[1] - wallZoomIn.target[1],
+      wallZoomIn.position[2] - wallZoomIn.target[2],
+    );
+    expect(wzDist).toBeGreaterThanOrEqual(getMinCameraDistanceForTarget(wallLeft.target) - 0.001);
+    // Direction vector preserved (no lateral x/z snap)
+    expect((wallZoomIn.position[0] - wallZoomIn.target[0]) / wzDist).toBeCloseTo(wx / wDist, 4);
+    expect((wallZoomIn.position[1] - wallZoomIn.target[1]) / wzDist).toBeCloseTo(wy / wDist, 4);
+    expect((wallZoomIn.position[2] - wallZoomIn.target[2]) / wzDist).toBeCloseTo(wz / wDist, 4);
   });
 });

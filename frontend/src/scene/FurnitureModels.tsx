@@ -160,9 +160,9 @@ function DeskModel({ item, onFocusSlot }: { item: RoomItemDTO; onFocusSlot?: (sl
         onFocusSlot?.(item.slot_key);
       }}
     >
-      {/* Desktop */}
-      <mesh position={[0, 0.76, 0.06]} castShadow receiveShadow>
-        <boxGeometry args={[1.64, 0.05, 0.76]} />
+      {/* Desktop (shifted forward in +Z so back edge at -0.22 sits cleanly in front of -Z wall molding at -3.555) */}
+      <mesh position={[0, 0.76, 0.14]} castShadow receiveShadow>
+        <boxGeometry args={[1.64, 0.05, 0.72]} />
         <meshPhysicalMaterial
           map={woodTex.map}
           bumpMap={woodTex.bumpMap}
@@ -175,7 +175,7 @@ function DeskModel({ item, onFocusSlot }: { item: RoomItemDTO; onFocusSlot?: (sl
       </mesh>
 
       {/* Leather desk blotter */}
-      <mesh position={[0, 0.788, 0.12]} receiveShadow>
+      <mesh position={[0, 0.788, 0.2]} receiveShadow>
         <boxGeometry args={[0.72, 0.008, 0.42]} />
         <meshStandardMaterial color="#2a221d" roughness={0.72} />
       </mesh>
@@ -183,12 +183,12 @@ function DeskModel({ item, onFocusSlot }: { item: RoomItemDTO; onFocusSlot?: (sl
       {/* Legs or Drawer pedestals */}
       {isStudio ? (
         [-0.72, 0.72].map((x, idx) => (
-          <group key={idx} position={[x, 0.37, 0.06]}>
-            <mesh position={[0, 0, -0.28]} castShadow receiveShadow>
+          <group key={idx} position={[x, 0.37, 0.14]}>
+            <mesh position={[0, 0, -0.26]} castShadow receiveShadow>
               <boxGeometry args={[0.045, 0.74, 0.045]} />
               <meshStandardMaterial color="#222428" metalness={0.65} roughness={0.42} />
             </mesh>
-            <mesh position={[0, 0, 0.28]} castShadow receiveShadow>
+            <mesh position={[0, 0, 0.26]} castShadow receiveShadow>
               <boxGeometry args={[0.045, 0.74, 0.045]} />
               <meshStandardMaterial color="#222428" metalness={0.65} roughness={0.42} />
             </mesh>
@@ -196,9 +196,9 @@ function DeskModel({ item, onFocusSlot }: { item: RoomItemDTO; onFocusSlot?: (sl
         ))
       ) : (
         [-0.58, 0.58].map((x, idx) => (
-          <group key={idx} position={[x, 0.37, 0.06]}>
+          <group key={idx} position={[x, 0.37, 0.14]}>
             <mesh castShadow receiveShadow>
-              <boxGeometry args={[0.38, 0.74, 0.66]} />
+              <boxGeometry args={[0.38, 0.74, 0.64]} />
               <meshStandardMaterial
                 map={woodTex.map}
                 color={woodTex.map ? '#ffffff' : tone.base}
@@ -207,7 +207,7 @@ function DeskModel({ item, onFocusSlot }: { item: RoomItemDTO; onFocusSlot?: (sl
             </mesh>
             {/* Brass drawer pulls */}
             {[0.18, -0.06, -0.26].map((dy, j) => (
-              <mesh key={j} position={[0, dy, 0.338]}>
+              <mesh key={j} position={[0, dy, 0.328]}>
                 <boxGeometry args={[0.1, 0.018, 0.016]} />
                 <meshStandardMaterial color="#c49d4e" metalness={0.85} roughness={0.28} />
               </mesh>
@@ -217,7 +217,7 @@ function DeskModel({ item, onFocusSlot }: { item: RoomItemDTO; onFocusSlot?: (sl
       )}
 
       {/* Small brass banker/desk lamp */}
-      <group position={[-0.52, 0.785, -0.12]}>
+      <group position={[-0.52, 0.785, -0.04]}>
         <mesh position={[0, 0.015, 0]} castShadow>
           <cylinderGeometry args={[0.08, 0.09, 0.03, 20]} />
           <meshStandardMaterial color="#c49d4e" metalness={0.86} roughness={0.26} />
