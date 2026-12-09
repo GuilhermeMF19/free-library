@@ -34,6 +34,14 @@ export function CustomizationDrawer({ open, onClose }: CustomizationDrawerProps)
   }
 
   const isFreeAuthenticated = mode === 'authenticated' && user?.plan_tier === 'free';
+  const bookcaseCount = library.room_items.filter(
+    (item) => item.item_type === 'bookcase',
+  ).length;
+  const furnitureCount = library.room_items.filter(
+    (item) => item.item_type !== 'bookcase',
+  ).length;
+  const maxBookcases = user?.limits.max_bookcases ?? 1;
+  const maxFurniture = user?.limits.max_furniture_items ?? 2;
   const themes = Object.values(catalog.themes);
   const lightingPresets = Object.values(catalog.lighting_presets);
 
@@ -258,6 +266,10 @@ export function CustomizationDrawer({ open, onClose }: CustomizationDrawerProps)
                 currentItem={currentSlotItem}
                 catalogItems={catalog.items}
                 isFreeAuthenticated={isFreeAuthenticated}
+                bookcaseCount={bookcaseCount}
+                furnitureCount={furnitureCount}
+                maxBookcases={maxBookcases}
+                maxFurniture={maxFurniture}
                 onApply={(itemType, styleVariant, finishVariant) =>
                   void setSlotItem(activeSlot.key, {
                     item_type: itemType,
@@ -280,6 +292,10 @@ interface SlotEditorProps {
   currentItem: RoomItemDTO | undefined;
   catalogItems: Record<string, import('../types/api').ItemCatalogEntry>;
   isFreeAuthenticated: boolean;
+  bookcaseCount: number;
+  furnitureCount: number;
+  maxBookcases: number;
+  maxFurniture: number;
   onApply: (itemType: string, styleVariant: string, finishVariant: string) => void;
   onRemove: () => void;
 }
@@ -289,6 +305,10 @@ function SlotEditor({
   currentItem,
   catalogItems,
   isFreeAuthenticated,
+  bookcaseCount,
+  furnitureCount,
+  maxBookcases,
+  maxFurniture,
   onApply,
   onRemove,
 }: SlotEditorProps) {
@@ -344,8 +364,18 @@ function SlotEditor({
             const def = catalogItems[typeKey];
             if (!def) return null;
             const active = itemType === typeKey;
-            const isPremiumFurniture =
-              isFreeAuthenticated && def.category === 'furniture';
+            const isBookcase = typeKey === 'bookcase';
+            const currentlyHoldsSameCategory = currentItem
+              ? isBookcase
+                ? currentItem.item_type === 'bookcase'
+                : currentItem.item_type !== 'bookcase'
+              : false;
+            const isQuotaLocked =
+              isFreeAuthenticated &&
+              !currentlyHoldsSameCategory &&
+              (isBookcase
+                ? bookcaseCount >= maxBookcases
+                : furnitureCount >= maxFurniture);
 
             return (
               <button
@@ -359,7 +389,7 @@ function SlotEditor({
                 }`}
               >
                 {def.name}
-                {isPremiumFurniture && <Lock className="h-3 w-3 text-amber-400" />}
+                {isQuotaLocked && <Lock className="h-3 w-3 text-amber-400" />}
               </button>
             );
           })}

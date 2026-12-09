@@ -242,7 +242,7 @@ function WallArtModel({ item }: { item: RoomItemDTO }) {
   const isBotanical = item.style_variant === 'botanical_frame';
 
   return (
-    <group name={`wall-art-${item.slot_key}`} position={[0, 1.68, -0.16]}>
+    <group name={`wall-art-${item.slot_key}`} position={[0, 1.68, -0.275]}>
       {/* Outer Frame */}
       <mesh castShadow receiveShadow>
         <boxGeometry args={[1.18, 1.44, 0.05]} />

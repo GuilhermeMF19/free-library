@@ -292,3 +292,58 @@ async def test_seed_cli_entrypoint_outputs_summary_json(
     assert summary["books_count"] == 6
     assert summary["books_indexed"] == 6
 
+
+async def test_demo_endpoints_hide_private_books_inside_demo_library(
+    client: AsyncClient,
+    db_session_isolated: AsyncSession,
+) -> None:
+    """Books marked visibility='private' inside the demo library are excluded from all /api/demo/* routes."""
+    provider = HashTestEmbeddingProvider()
+    summary = await seed_demo_data(db_session_isolated, provider=provider)
+    demo_lib_id = uuid.UUID(summary["library_id"])
+
+    shelf_res = await db_session_isolated.execute(
+        select(Shelf).where(Shelf.library_id == demo_lib_id).order_by(Shelf.position_index)
+    )
+    shelf = shelf_res.scalars().first()
+    assert shelf is not None
+
+    from app.services.indexer import BookIndexer
+    from app.services.text import build_portuguese_tsvector
+
+    secret_token = f"segredounicoxpto{uuid.uuid4().hex[:6]}"
+    private_book = Book(
+        library_id=demo_lib_id,
+        shelf_id=shelf.id,
+        position_on_shelf=99,
+        title=f"Notas Confidenciais {secret_token}",
+        content_md=f"# Confidencial\n\nEste texto contém {secret_token} e é privado.",
+        spine_color="#111111",
+        spine_style="classic",
+        source_type="manual",
+        visibility="private",
+        embedding_status="pending",
+        search_tsv=build_portuguese_tsvector(f"Notas Confidenciais {secret_token}"),
+    )
+    db_session_isolated.add(private_book)
+    await db_session_isolated.commit()
+
+    indexer = BookIndexer(provider=provider)
+    await indexer.process_book(db_session_isolated, private_book.id, provider)
+
+    lib_resp = await client.get("/api/demo/library")
+    assert lib_resp.status_code == 200
+    lib_book_ids = {book["id"] for book in lib_resp.json()["books"]}
+    assert str(private_book.id) not in lib_book_ids
+    assert len(lib_book_ids) == 6
+
+    book_resp = await client.get(f"/api/demo/books/{private_book.id}")
+    assert book_resp.status_code == 404
+
+    search_resp = await client.get("/api/demo/search", params={"q": secret_token})
+    assert search_resp.status_code == 200
+    search_data = search_resp.json()
+    hit_ids = {hit["book_id"] for hit in search_data["hits"]}
+    assert str(private_book.id) not in hit_ids
+    assert all(secret_token not in hit["highlight"] for hit in search_data["hits"])
+

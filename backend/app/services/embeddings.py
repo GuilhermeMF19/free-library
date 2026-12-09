@@ -1,6 +1,7 @@
 import hashlib
 import math
 import re
+import threading
 from typing import Protocol
 
 from app.config import Settings, get_settings
@@ -28,12 +29,15 @@ class FastEmbedProvider:
     def __init__(self, model_name: str = "intfloat/multilingual-e5-small") -> None:
         self.model_name = model_name
         self._model = None
+        self._model_lock = threading.Lock()
 
     def _get_model(self):
         if self._model is None:
-            from fastembed import TextEmbedding
+            with self._model_lock:
+                if self._model is None:
+                    from fastembed import TextEmbedding
 
-            self._model = TextEmbedding(model_name=self.model_name)
+                    self._model = TextEmbedding(model_name=self.model_name)
         return self._model
 
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
