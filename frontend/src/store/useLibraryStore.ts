@@ -15,6 +15,7 @@ import type {
   RegisterPayload,
   RoomItemDTO,
   RoomSlotUpsertPayload,
+  SearchResponseDTO,
   UserProfile,
 } from '../types/api';
 
@@ -44,6 +45,7 @@ export interface LibraryStoreState {
   removeSlotItem: (slotKey: string) => Promise<void>;
   openBook: (bookId: string, targetSnippet?: string | null) => Promise<void>;
   closeBook: () => void;
+  search: (query: string, limit?: number) => Promise<SearchResponseDTO>;
   setActiveBook: (book: BookDetailDTO | null, targetSnippet?: string | null) => void;
   setLibrary: (library: LibraryPayload | null) => void;
   setCameraFocus: (focus: string | null) => void;
@@ -371,6 +373,13 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
     },
 
     closeBook: () => set({ activeBook: null, targetPageSnippet: null }),
+
+    search: async (query, limit = 12) => {
+      const { mode } = get();
+      return mode === 'demo'
+        ? apiClient.searchDemo(query, limit)
+        : apiClient.searchLibrary(query, limit);
+    },
 
     setActiveBook: (book, targetSnippet = null) =>
       set({ activeBook: book, targetPageSnippet: targetSnippet }),

@@ -7,6 +7,7 @@ import {
   Maximize2,
   Palette,
   Plus,
+  Search,
   SlidersHorizontal,
   Upload,
   User,
@@ -19,6 +20,7 @@ import { CustomizationDrawer } from './components/CustomizationDrawer';
 import { DemoBanner } from './components/DemoBanner';
 import { ImportBookModal } from './components/ImportBookModal';
 import { PlanLimitModal } from './components/PlanLimitModal';
+import { SearchModal } from './components/SearchModal';
 import { ShelfDrawer } from './components/ShelfDrawer';
 import { LibraryCanvas } from './scene/LibraryCanvas';
 import { getCameraPreset } from './scene/slotLayout';
@@ -47,6 +49,7 @@ export function App() {
 
   const [newBookModalOpen, setNewBookModalOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [newBookShelfId, setNewBookShelfId] = useState<string>('');
   const [newBookTitle, setNewBookTitle] = useState('');
   const [newBookContent, setNewBookContent] = useState('');
@@ -56,6 +59,17 @@ export function App() {
   useEffect(() => {
     void initialize();
   }, [initialize]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const currentTheme = library && catalog ? catalog.themes[library.room_theme] : null;
   const themesList = catalog ? Object.values(catalog.themes) : [];
@@ -141,6 +155,19 @@ export function App() {
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            aria-label="Buscar conhecimentos (Ctrl+K)"
+            className="inline-flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-amber-500/50 hover:text-amber-200"
+          >
+            <Search className="h-3.5 w-3.5 text-amber-400" />
+            <span>Buscar</span>
+            <kbd className="hidden rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400 sm:inline">
+              Ctrl+K
+            </kbd>
+          </button>
+
           {mode === 'authenticated' && user ? (
             <>
               <div className="hidden items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-300 sm:flex">
@@ -426,6 +453,7 @@ export function App() {
       )}
 
       <BookOverlay />
+      <SearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
       <ImportBookModal open={importModalOpen} onClose={() => setImportModalOpen(false)} />
       <AuthModal />
       <PlanLimitModal />
