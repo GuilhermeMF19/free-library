@@ -101,8 +101,7 @@ export function App() {
   const focusLabel = isZoomedIn ? getCameraPreset(cameraFocus).label : null;
 
   const handleOpenNewBook = (preferredShelfId?: string) => {
-    if (mode === 'demo') {
-      setAuthModalOpen(true);
+    if (isSharedReadOnly) {
       return;
     }
     const defaultShelfId = preferredShelfId ?? library?.shelves[0]?.id ?? '';
@@ -123,6 +122,18 @@ export function App() {
   const handleCreateBook = async (e: FormEvent) => {
     e.preventDefault();
     if (!newBookTitle.trim() || !library) return;
+    if (mode === 'demo') {
+      const created = useLibraryStore.getState().createBookInMemory({
+        title: newBookTitle.trim(),
+        content_md: newBookContent,
+        shelf_id: newBookShelfId || null,
+      });
+      if (created) {
+        setActiveBook(created);
+      }
+      setNewBookModalOpen(false);
+      return;
+    }
     setCreatingBook(true);
     try {
       const created = await apiClient.createBook({

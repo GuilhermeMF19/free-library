@@ -6,8 +6,10 @@ import {
   isShelfNotEmptyError,
 } from '../api/client';
 import type {
+  BookCreatePayload,
   BookDetailDTO,
   BookSummaryDTO,
+  BookUpdatePayload,
   CatalogPayload,
   LibraryPayload,
   LibraryThemeUpdatePayload,
@@ -31,6 +33,7 @@ export interface SharedSource {
 export interface LibraryStoreState {
   mode: AppMode;
   sharedSource: SharedSource | null;
+  demoBooksById: Record<string, BookDetailDTO>;
   user: UserProfile | null;
   library: LibraryPayload | null;
   catalog: CatalogPayload | null;
@@ -50,6 +53,12 @@ export interface LibraryStoreState {
   updateVisibility: (
     payload: LibraryVisibilityUpdatePayload,
   ) => Promise<LibraryPayload | null>;
+  createBookInMemory: (payload: BookCreatePayload) => BookDetailDTO | null;
+  updateBookInMemory: (
+    bookId: string,
+    payload: BookUpdatePayload,
+  ) => Promise<BookDetailDTO | null>;
+  deleteBookInMemory: (bookId: string) => void;
   login: (email: string, password: string) => Promise<void>;
   register: (payload: RegisterPayload) => Promise<void>;
   logout: () => Promise<void>;
@@ -93,6 +102,7 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
   return {
     mode: 'demo',
     sharedSource: null,
+    demoBooksById: {},
     user: null,
     library: null,
     catalog: null,
@@ -142,6 +152,7 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
         set({
           mode: 'demo',
           sharedSource: null,
+          demoBooksById: {},
           user: null,
           catalog,
           library: demoLibrary,
@@ -203,6 +214,107 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
       const updated = await apiClient.updateLibraryVisibility(payload);
       set({ library: updated, error: null });
       return updated;
+    },
+
+    createBookInMemory: (payload) => {
+      const { library, demoBooksById } = get();
+      if (!library) return null;
+      const targetShelfId = payload.shelf_id ?? library.shelves[0]?.id ?? '';
+      if (!targetShelfId) return null;
+      const shelfBooks = library.books.filter((b) => b.shelf_id === targetShelfId);
+      const now = new Date().toISOString();
+      const id =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `demo-book-${Date.now()}`;
+      const detail: BookDetailDTO = {
+        id,
+        library_id: library.id,
+        shelf_id: targetShelfId,
+        position_on_shelf: payload.position_on_shelf ?? shelfBooks.length,
+        title: payload.title.trim(),
+        content_md: payload.content_md ?? '',
+        spine_color: payload.spine_color ?? '#6b2d26',
+        spine_style: payload.spine_style ?? 'classic',
+        source_type: 'manual',
+        visibility: payload.visibility ?? 'public',
+        embedding_status: 'ready',
+        created_at: now,
+        updated_at: now,
+      };
+      const { content_md: _content, library_id: _libId, ...summary } = detail;
+      set({
+        demoBooksById: { ...demoBooksById, [id]: detail },
+        library: {
+          ...library,
+          books: [...library.books, summary],
+          shelves: library.shelves.map((s) =>
+            s.id === targetShelfId ? { ...s, book_count: s.book_count + 1 } : s,
+          ),
+        },
+      });
+      return detail;
+    },
+
+    updateBookInMemory: async (bookId, payload) => {
+      const { library, demoBooksById } = get();
+      if (!library) return null;
+      let base = demoBooksById[bookId];
+      if (!base) {
+        try {
+          base = await apiClient.getDemoBook(bookId);
+        } catch {
+          const summary = library.books.find((b) => b.id === bookId);
+          if (!summary) return null;
+          base = { ...summary, library_id: library.id, content_md: '' };
+        }
+      }
+      const nextShelfId = payload.shelf_id ?? base.shelf_id;
+      const updated: BookDetailDTO = {
+        ...base,
+        title: payload.title !== undefined ? payload.title.trim() : base.title,
+        content_md:
+          payload.content_md !== undefined ? payload.content_md : base.content_md,
+        shelf_id: nextShelfId,
+        spine_color: payload.spine_color ?? base.spine_color,
+        spine_style: payload.spine_style ?? base.spine_style,
+        visibility: payload.visibility ?? base.visibility,
+        updated_at: new Date().toISOString(),
+      };
+      const { content_md: _content, library_id: _libId, ...summary } = updated;
+      set({
+        demoBooksById: { ...demoBooksById, [bookId]: updated },
+        activeBook:
+          get().activeBook?.id === bookId ? updated : get().activeBook,
+        library: {
+          ...library,
+          books: library.books.map((b) => (b.id === bookId ? summary : b)),
+        },
+      });
+      return updated;
+    },
+
+    deleteBookInMemory: (bookId) => {
+      const { library, demoBooksById } = get();
+      if (!library) return;
+      const target = library.books.find((b) => b.id === bookId);
+      const nextCache = { ...demoBooksById };
+      delete nextCache[bookId];
+      set({
+        demoBooksById: nextCache,
+        activeBook: get().activeBook?.id === bookId ? null : get().activeBook,
+        library: {
+          ...library,
+          books: library.books.filter((b) => b.id !== bookId),
+          shelves: target
+            ? library.shelves.map((s) =>
+                s.id === target.shelf_id
+                  ? { ...s, book_count: Math.max(0, s.book_count - 1) }
+                  : s,
+              )
+            : library.shelves,
+        },
+      });
     },
 
     loadDemoLibrary: async () => {
@@ -423,7 +535,16 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
     },
 
     openBook: async (bookId, targetSnippet = null) => {
-      const { mode, sharedSource } = get();
+      const { mode, sharedSource, demoBooksById } = get();
+      if (mode === 'demo' && demoBooksById[bookId]) {
+        set({
+          activeBook: demoBooksById[bookId],
+          targetPageSnippet: targetSnippet,
+          loading: false,
+          error: null,
+        });
+        return;
+      }
       set({ loading: true, error: null });
       try {
         let book: BookDetailDTO;
@@ -453,15 +574,51 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
     closeBook: () => set({ activeBook: null, targetPageSnippet: null }),
 
     search: async (query, limit = 12) => {
-      const { mode, sharedSource } = get();
+      const { mode, sharedSource, library, demoBooksById } = get();
       if (mode === 'shared_readonly' && sharedSource) {
         return sharedSource.kind === 'slug'
           ? apiClient.searchSharedBySlug(sharedSource.key, query, limit)
           : apiClient.searchSharedByToken(sharedSource.key, query, limit);
       }
-      return mode === 'demo'
-        ? apiClient.searchDemo(query, limit)
-        : apiClient.searchLibrary(query, limit);
+      if (mode === 'demo') {
+        const res = await apiClient.searchDemo(query, limit);
+        const currentBookIds = new Set(library?.books.map((b) => b.id) ?? []);
+        const trimmed = query.trim().toLowerCase();
+        const filteredHits = res.hits
+          .filter((hit) => currentBookIds.has(hit.book_id))
+          .map((hit) => {
+            const edited = demoBooksById[hit.book_id];
+            return edited ? { ...hit, title: edited.title } : hit;
+          });
+        const existingHitIds = new Set(filteredHits.map((h) => h.book_id));
+        if (trimmed) {
+          for (const book of Object.values(demoBooksById)) {
+            if (!currentBookIds.has(book.id) || existingHitIds.has(book.id)) continue;
+            if (
+              book.title.toLowerCase().includes(trimmed) ||
+              book.content_md.toLowerCase().includes(trimmed)
+            ) {
+              filteredHits.unshift({
+                book_id: book.id,
+                title: book.title,
+                shelf_id: book.shelf_id,
+                chunk_index: 0,
+                heading_context: null,
+                highlight: book.content_md.slice(0, 140),
+                score: 1,
+                match_type: 'fts',
+                embedding_status: book.embedding_status,
+              });
+            }
+          }
+        }
+        return {
+          query: res.query,
+          total: filteredHits.length,
+          hits: filteredHits.slice(0, limit),
+        };
+      }
+      return apiClient.searchLibrary(query, limit);
     },
 
     setActiveBook: (book, targetSnippet = null) =>
