@@ -340,3 +340,31 @@ async def test_auth_helpers_and_invalid_credentials(
     # Access token helper produces a valid token for get_current_user
     fresh_access = create_access_token(user_id)
     assert (await get_current_user(db_session_isolated, fresh_access)).id == user_id
+
+
+async def test_register_rejects_mismatched_password_confirm(client: AsyncClient) -> None:
+    """POST /api/auth/register with mismatched password_confirm returns HTTP 422."""
+    resp = await client.post(
+        "/api/auth/register",
+        json={
+            "email": f"mismatch-{uuid.uuid4().hex[:8]}@example.com",
+            "password": "Password123!",
+            "password_confirm": "Different123!",
+            "name": "Mismatch User",
+        },
+    )
+    assert resp.status_code == 422
+
+
+async def test_register_accepts_matching_password_confirm(client: AsyncClient) -> None:
+    """POST /api/auth/register with matching password_confirm returns HTTP 201."""
+    resp = await client.post(
+        "/api/auth/register",
+        json={
+            "email": f"match-{uuid.uuid4().hex[:8]}@example.com",
+            "password": "Password123!",
+            "password_confirm": "Password123!",
+            "name": "Match User",
+        },
+    )
+    assert resp.status_code == 201

@@ -15,10 +15,18 @@ from app.services.embeddings import EmbeddingProvider, get_embedding_provider
 from app.services.indexer import BookIndexer
 from app.services.text import build_portuguese_tsvector
 
-DEMO_PREMIUM_EMAIL = "demo-premium@biblioteca.local"
-DEMO_PREMIUM_PASSWORD = os.getenv("DEMO_PREMIUM_PASSWORD", "BibliotecaDemo2026!")
-DEMO_PREMIUM_NAME = "Avaliador Premium"
-DEMO_LIBRARY_NAME = "Biblioteca Digital de Estudos"
+DEMO_SANDBOX_EMAIL = "demo-sandbox@biblioteca.local"
+DEMO_SANDBOX_NAME = "Visitante Demo"
+ADMIN_EMAIL = os.getenv(
+    "ADMIN_EMAIL", os.getenv("DEMO_PREMIUM_EMAIL", "demo-premium@biblioteca.local")
+)
+ADMIN_PASSWORD = os.getenv(
+    "ADMIN_PASSWORD", os.getenv("DEMO_PREMIUM_PASSWORD", "BibliotecaDemo2026!")
+)
+ADMIN_NAME = "Administrador"
+DEMO_PREMIUM_EMAIL = ADMIN_EMAIL
+DEMO_PREMIUM_PASSWORD = ADMIN_PASSWORD
+DEMO_LIBRARY_NAME = "Biblioteca de Estudos Gerais"
 DEMO_ROOM_THEME = "nogueira_classica"
 DEMO_LIGHTING_PRESET = "warm_lamp"
 
@@ -36,166 +44,211 @@ class _DemoBookSeed:
 _DEMO_ROOM_ITEMS: tuple[tuple[str, str, str, str], ...] = (
     ("wall_left_1", "bookcase", "classic_walnut", "walnut"),
     ("wall_right_1", "desk", "classic_desk", "walnut"),
-    ("wall_right_2", "wall_art", "architectural_print", "brass"),
     ("corner_left", "floor_lamp", "brass_arch", "brass"),
-    ("center_floor", "rug", "persian_woven", "burgundy"),
-    ("seating", "armchair", "chesterfield", "cognac_leather"),
 )
 
 _DEMO_SHELVES: tuple[str, ...] = (
-    "Arquitetura & Sistemas",
-    "Banco de Dados & Busca",
-    "IA Aplicada & Engenharia",
-    "Notas & Referências",
+    "Ciências & Saúde",
+    "História & Sociedade",
+    "Filosofia & Lógica",
+    "Notas & Cotidiano",
 )
 
 _DEMO_BOOKS: tuple[_DemoBookSeed, ...] = (
     _DemoBookSeed(
         shelf_index=0,
         position_on_shelf=0,
-        title="Arquitetura de Sistemas Distribuídos",
+        title="Sono, Memória e Aprendizado",
         spine_color="#6b2d26",
         spine_style="classic",
         content_md=(
-            "# Fundamentos de Sistemas Distribuídos\n\n"
-            "Sistemas distribuídos coordenam múltiplos nós independentes através de uma rede não confiável "
-            "para oferecer disponibilidade, tolerância a falhas e escalabilidade horizontal. Ao contrário "
-            "de uma aplicação monolítica em um único processo, cada chamada remota introduz latência variável, "
-            "perdas parciais de pacotes e partições de rede.\n\n"
-            "## Replicação e Consenso com Raft\n\n"
-            "Para manter consistência forte entre réplicas, algoritmos de consenso como **Raft** dividem o "
-            "problema em eleição de líder, replicação de log e segurança de estado. Apenas o líder aceita "
-            "escritas e as propaga via `AppendEntries` até atingir maioria (quórum) antes de confirmar a "
-            "transação ao cliente.\n\n"
-            "## Idempotência e Backpressure\n\n"
-            "Em filas e APIs resilientes, chaves de idempotência garantem que retentativas causadas por "
-            "timeouts não dupliquem efeitos colaterais. Combinadas com limites explícitos de concorrência "
-            "e *backpressure*, evitam falhas em cascata quando um serviço dependente desacelera."
+            "# Consolidação da Memória Durante o Sono\n\n"
+            "Dormir não é um estado passivo de desligamento cerebral. Durante a noite, o hipocampo e o "
+            "neocórtex dialogam continuamente para transferir memórias recentes e frágeis para redes "
+            "corticais de longo prazo, fortalecendo sinapses relevantes.\n\n"
+            "## Fases NREM e REM\n\n"
+            "O sono de ondas lentas (**NREM**) favorece a consolidação de fatos declarativos, vocabulário "
+            "e conceitos estudados ao longo do dia. Já o sono **REM** integra associações criativas, "
+            "regulação emocional e habilidades procedurais.\n\n"
+            "## Revisão Espaçada e Higiene do Sono\n\n"
+            "Distribuir sessões curtas de estudo ao longo da semana, intercaladas por noites regulares de "
+            "descanso sem telas antes de deitar, supera com folga maratonas exaustivas de véspera."
         ),
     ),
     _DemoBookSeed(
         shelf_index=0,
         position_on_shelf=1,
-        title="Observabilidade, Logs e Métricas",
+        title="Notas de Biologia Celular",
         spine_color="#2d4c3b",
         spine_style="cloth",
         content_md=(
-            "# Os Três Pilares da Observabilidade\n\n"
-            "Observar um sistema em produção vai além de verificar se o processo está de pé. Logs "
-            "estruturados, métricas agregadas e traces distribuídos respondem perguntas distintas sobre "
-            "comportamento anômalo, gargalos de CPU e degradação silenciosa de latência.\n\n"
-            "## Sinais Dourados e Percentis\n\n"
-            "Médias escondem caudas longas que afetam usuários reais. Monitorar os percentis **p95** e "
-            "**p99** de latência junto com taxa de erros, tráfego e saturação de memória permite detectar "
-            "regressões antes que o serviço atinja exaustão de recursos.\n\n"
-            "## OpenTelemetry e Correlação\n\n"
-            "Ao propagar um `trace_id` único entre gateway HTTP, workers assíncronos e consultas ao banco "
-            "de dados, cada linha de log em JSON passa a apontar exatamente para a requisição e o trecho "
-            "de código responsáveis pelo atraso."
+            "# A Célula como Unidade Viva\n\n"
+            "Toda forma de vida conhecida organiza suas reações químicas essenciais dentro de compartimentos "
+            "delimitados por membranas lipídicas seletivas. Essa barreira permite manter gradientes iônicos "
+            "e concentrar enzimas sem dispersão no ambiente.\n\n"
+            "## Mitocôndrias e Produção de Energia\n\n"
+            "As **mitocôndrias** convertem nutrientes em **ATP** por meio da fosforilação oxidativa. Seu "
+            "DNA circular próprio apoia a teoria endossimbiótica, segundo a qual organelas evoluíram a partir "
+            "de bactérias incorporadas há bilhões de anos.\n\n"
+            "## Expressão Gênica e Proteínas\n\n"
+            "Do núcleo ao ribossomo, a transcrição em RNA mensageiro e a tradução em cadeias polipeptídicas "
+            "determinam a estrutura, o transporte e a sinalização de cada tecido."
         ),
     ),
     _DemoBookSeed(
         shelf_index=1,
         position_on_shelf=0,
-        title="PostgreSQL Avançado e Índices GIN",
+        title="Resumo de História Antiga",
         spine_color="#243b55",
         spine_style="leather",
         content_md=(
-            "# Motores de Busca dentro do PostgreSQL\n\n"
-            "O PostgreSQL oferece recursos nativos robustos para busca textual e vetorial sem exigir "
-            "infraestrutura separada em aplicações de pequeno e médio porte. Com controle transacional "
-            "MVCC, dados relacionais e índices de recuperação permanecem sempre sincronizados.\n\n"
-            "## Full-Text Search em Português\n\n"
-            "Funções como `to_tsvector('portuguese', texto)` aplicam *stemming* e remoção de *stopwords* "
-            "específicas da língua portuguesa, reduzindo palavras flexionadas ao seu radical. Índices "
-            "invertidos **GIN** aceleram consultas `@@` mesmo em dezenas de milhares de passagens.\n\n"
-            "## Extensão pgvector e Índices HNSW\n\n"
-            "A extensão `pgvector` adiciona o tipo `vector(384)` e operadores de distância por cosseno "
-            "(`<=>`). O índice **HNSW** constrói um grafo hierárquico navegável em memória para recuperar "
-            "vizinhos aproximados em milissegundos com baixo consumo de RAM."
-        ),
-    ),
-    _DemoBookSeed(
-        shelf_index=1,
-        position_on_shelf=1,
-        title="Modelagem de Dados e Transações",
-        spine_color="#7a542e",
-        spine_style="classic",
-        content_md=(
-            "# Integridade Relacional e Isolamento\n\n"
-            "Uma modelagem relacional cuidadosa protege invariantes de negócio diretamente no esquema do "
-            "banco por meio de chaves estrangeiras com `ON DELETE CASCADE`, restrições de unicidade e "
-            "valores padrão consistentes.\n\n"
-            "## Níveis de Isolamento ACID\n\n"
-            "O nível padrão **Read Committed** evita leituras sujas, mas pode expor leituras não repetíveis "
-            "em relatórios longos. Quando operações financeiras ou contadores de cota exigem visão "
-            "consistente, **Repeatable Read** ou bloqueios explícitos (`SELECT ... FOR UPDATE`) previnem "
-            "condições de corrida.\n\n"
-            "## Boas Práticas de Migrações\n\n"
-            "Alterações evolutivas via Alembic devem separar criação de colunas opcionais, preenchimento "
-            "gradual e adição de índices concorrentes para evitar travamentos prolongados em produção."
+            "# Das Primeiras Cidades aos Impérios do Mediterrâneo\n\n"
+            "A revolução agrícola no Crescente Fértil permitiu excedentes alimentares, sedentarização e o "
+            "surgimento da escrita cuneiforme na Mesopotâmia e dos hieróglifos às margens do Nilo. "
+            "Sistemas de irrigação exigiram coordenação coletiva e leis registradas.\n\n"
+            "## Atenas e a Pólis Grega\n\n"
+            "Entre os séculos VI e IV a.C., cidades-estado gregas experimentaram formas inéditas de debate "
+            "cívico, filosofia natural e teatro trágico, estabelecendo referências duradouras para a "
+            "retórica e a participação política.\n\n"
+            "## República e Império Romano\n\n"
+            "A engenharia de estradas, aquedutos e o direito civil romano integraram províncias da "
+            "Península Ibérica ao Oriente Próximo, moldando línguas e instituições por séculos."
         ),
     ),
     _DemoBookSeed(
         shelf_index=2,
         position_on_shelf=0,
-        title="Busca Híbrida com Embeddings e RRF",
-        spine_color="#4c2c4a",
-        spine_style="cloth",
+        title="Caderno de Filosofia Estoica",
+        spine_color="#7a542e",
+        spine_style="classic",
         content_md=(
-            "# Combinando Busca Lexical e Semântica\n\n"
-            "A busca lexical tradicional encontra termos exatos e códigos técnicos com alta precisão, "
-            "enquanto embeddings densos capturam sinônimos, paráfrases e intenção conceitual em português. "
-            "Unir ambas as abordagens elimina pontos cegos individuais.\n\n"
-            "## Chunking Semântico de Markdown\n\n"
-            "Antes de gerar vetores, documentos longos são divididos por cabeçalhos (`#`, `##`, `###`) "
-            "em blocos coerentes com sobreposição controlada de palavras. Preservar a hierarquia de títulos "
-            "em `heading_context` melhora tanto a qualidade da recuperação quanto a exibição de trechos.\n\n"
-            "## Reciprocal Rank Fusion (RRF)\n\n"
-            "Para fundir pontuações incompatíveis de FTS e similaridade por cosseno, a fórmula "
-            "`1 / (k + rank)` com `k = 60` recompensa documentos bem classificados nos dois rankings sem "
-            "exigir normalização frágil de escores brutos."
+            "# A Dicotomia do Controle\n\n"
+            "Para Epicteto, Sêneca e Marco Aurélio, a serenidade começa ao distinguir claramente aquilo que "
+            "depende das nossas escolhas — julgamentos, intenções e caráter — daquilo que foge ao nosso "
+            "domínio, como clima, opiniões alheias e imprevistos.\n\n"
+            "## Virtude como Bem Supremo\n\n"
+            "Os estoicos resumem a vida ética em quatro virtudes práticas: **sabedoria**, **coragem**, "
+            "**justiça** e **temperança**. Bens materiais são tratados como preferíveis quando presentes, "
+            "mas nunca indispensáveis para agir com retidão.\n\n"
+            "## Diário de Reflexão Noturna\n\n"
+            "Registrar ao fim do dia onde agimos por impulso e como responderíamos com mais calma amanhã "
+            "transforma a filosofia em hábito cotidiano."
         ),
     ),
     _DemoBookSeed(
         shelf_index=2,
         position_on_shelf=1,
-        title="Boas Práticas de APIs com FastAPI",
+        title="Método Científico e Estatística",
+        spine_color="#4c2c4a",
+        spine_style="cloth",
+        content_md=(
+            "# Pensamento Empírico e Evidência\n\n"
+            "O método científico avança formulando hipóteses testáveis e buscando tentativas honestas de "
+            "refutação. Correlação observada em uma amostra não implica automaticamente causalidade sem "
+            "controle adequado de variáveis de confusão.\n\n"
+            "## Amostragem, Viés e Variabilidade\n\n"
+            "Médias isoladas podem enganar quando distribuições são assimétricas; observar mediana, "
+            "dispersão e intervalos de confiança evita conclusões precipitadas a partir de poucos casos.\n\n"
+            "## Reprodutibilidade\n\n"
+            "Descrever critérios de coleta, tamanho amostral e limitações permite que outros pesquisadores "
+            "verifiquem resultados de maneira independente."
+        ),
+    ),
+    _DemoBookSeed(
+        shelf_index=3,
+        position_on_shelf=0,
+        title="Diário de Receitas e Fermentação",
         spine_color="#384047",
         spine_style="modern",
         content_md=(
-            "# Arquitetura Assíncrona em Python 3.12\n\n"
-            "FastAPI combina tipagem estática moderna, validação automática com Pydantic v2 e execução "
-            "assíncrona sobre ASGI. Manter o *event loop* livre de tarefas CPU-bound bloqueantes é "
-            "essencial para preservar responsividade sob baixa contagem de núcleos.\n\n"
-            "## Autenticação Segura e Quotas\n\n"
-            "Senhas devem ser armazenadas com **Argon2id** e executadas em *thread pool* via "
-            "`asyncio.to_thread`. Tokens JWT de curta duração combinados com *refresh tokens* reduzem a "
-            "superfície de exposição, enquanto regras de plano são aplicadas na camada de API.\n\n"
-            "## Tratamento Estruturado de Erros\n\n"
-            "Retornar códigos semânticos claros como `PLAN_LIMIT_REACHED` (HTTP 403) ou `SHELF_NOT_EMPTY` "
-            "(HTTP 409) permite que o cliente reaja de forma previsível sem depender de mensagens soltas."
+            "# Pão Artesanal e Fermentação Natural\n\n"
+            "Farinha, água, sal e fermento natural bastam para criar um ecossistema vivo de leveduras "
+            "selvagens e bactérias lácticas. O equilíbrio entre temperatura ambiente e tempo de descanso "
+            "define acidez, aroma e abertura do miolo.\n\n"
+            "## Hidratação e Dobras\n\n"
+            "Massas com 72% de hidratação ganham estrutura sem sova exaustiva através de séries leves de "
+            "dobras a cada trinta minutos, desenvolvendo a rede de glúten com delicadeza.\n\n"
+            "## Notas de Forno\n\n"
+            "Pré-aquecer a panela de ferro a 250 graus garante vapor retido nos primeiros vinte minutos de "
+            "cocção, resultando em crosta dourada e crocante."
         ),
     ),
 )
 
 
-async def _ensure_demo_user(db: AsyncSession) -> User:
-    """Fetch or create the evaluator Premium account idempotently."""
-    result = await db.execute(select(User).where(User.email == DEMO_PREMIUM_EMAIL))
+async def _ensure_demo_sandbox_user(db: AsyncSession) -> User:
+    """Fetch or create the internal visitor demo sandbox account idempotently."""
+    result = await db.execute(select(User).where(User.email == DEMO_SANDBOX_EMAIL))
     user = result.scalar_one_or_none()
     if user is None:
-        password_hash = await asyncio.to_thread(hash_password, DEMO_PREMIUM_PASSWORD)
+        password_hash = await asyncio.to_thread(
+            hash_password, f"sandbox-{os.urandom(16).hex()}"
+        )
         user = User(
-            email=DEMO_PREMIUM_EMAIL,
+            email=DEMO_SANDBOX_EMAIL,
             password_hash=password_hash,
-            name=DEMO_PREMIUM_NAME,
+            name=DEMO_SANDBOX_NAME,
+            plan_tier="free",
+        )
+        db.add(user)
+        await db.flush()
+    elif user.plan_tier != "free":
+        user.plan_tier = "free"
+        await db.flush()
+    return user
+
+
+async def _ensure_admin_user(db: AsyncSession) -> User | None:
+    """Fetch or create the separate admin/evaluator Premium account when configured."""
+    if not ADMIN_PASSWORD:
+        return None
+    result = await db.execute(select(User).where(User.email == ADMIN_EMAIL))
+    user = result.scalar_one_or_none()
+    if user is None:
+        password_hash = await asyncio.to_thread(hash_password, ADMIN_PASSWORD)
+        user = User(
+            email=ADMIN_EMAIL,
+            password_hash=password_hash,
+            name=ADMIN_NAME,
             plan_tier="premium",
         )
         db.add(user)
         await db.flush()
     elif user.plan_tier != "premium":
         user.plan_tier = "premium"
+        await db.flush()
+
+    lib_res = await db.execute(
+        select(Library).where(Library.user_id == user.id).order_by(Library.created_at)
+    )
+    if lib_res.scalars().first() is None:
+        admin_lib = Library(
+            user_id=user.id,
+            name="Biblioteca do Administrador",
+            room_theme=DEMO_ROOM_THEME,
+            lighting_preset=DEMO_LIGHTING_PRESET,
+            visibility="private",
+        )
+        db.add(admin_lib)
+        await db.flush()
+        bookcase = RoomItem(
+            library_id=admin_lib.id,
+            slot_key="wall_left_1",
+            item_type="bookcase",
+            style_variant="classic_walnut",
+            finish_variant="walnut",
+        )
+        db.add(bookcase)
+        await db.flush()
+        for idx, shelf_name in enumerate(_DEMO_SHELVES[:3]):
+            db.add(
+                Shelf(
+                    library_id=admin_lib.id,
+                    room_item_id=bookcase.id,
+                    name=shelf_name,
+                    position_index=idx,
+                )
+            )
         await db.flush()
     return user
 
@@ -308,8 +361,9 @@ async def seed_demo_data(
     db: AsyncSession,
     provider: EmbeddingProvider | None = None,
 ) -> dict[str, Any]:
-    """Idempotently seed the public demo library, 6 pt-BR study books, and evaluator Premium account."""
-    user = await _ensure_demo_user(db)
+    """Idempotently seed the public demo sandbox library and separate admin account."""
+    await _ensure_admin_user(db)
+    user = await _ensure_demo_sandbox_user(db)
     library = await _ensure_demo_library(db, user)
     bookcase = await _ensure_demo_room_items(db, library)
     shelves_by_index = await _ensure_demo_shelves(db, library, bookcase)
