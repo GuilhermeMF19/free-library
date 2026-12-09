@@ -11,7 +11,7 @@ export function BookPdfView({ book }: BookPdfViewProps) {
   const pages = useMemo(() => paginateMarkdown(book.content_md, 1750), [book.content_md]);
 
   return (
-    <div className="flex h-full flex-col gap-3 overflow-hidden">
+    <div className="flex h-full flex-col gap-3 overflow-hidden print:block print:h-auto print:overflow-visible">
       <div className="no-print flex flex-wrap items-center justify-between gap-2 px-1">
         <p className="text-xs text-zinc-400">
           Visualização editorial em formato A4 ({pages.length}{' '}

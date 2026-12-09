@@ -155,6 +155,13 @@ describe('BookOverlay, BookFlipReader e ImportBookModal', () => {
     expect(screen.getByTestId('book-overlay')).toBe(overlay);
     expect(screen.getByRole('tab', { name: /Documento \(PDF\)/i })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('button', { name: /Imprimir \/ Salvar PDF/i })).toBeInTheDocument();
+
+    // Ensure print layout classes prevent multi-page clipping
+    const overlayPanel = overlay.firstElementChild as HTMLElement;
+    expect(overlayPanel).toHaveClass('print:block', 'print:h-auto', 'print:overflow-visible');
+
+    const pdfWrapper = overlay.querySelector('.pdf-print-root')?.parentElement as HTMLElement;
+    expect(pdfWrapper).toHaveClass('print:block', 'print:h-auto', 'print:overflow-visible');
   });
 
   it('rejects files larger than 10 MB in ImportBookModal without calling API', async () => {

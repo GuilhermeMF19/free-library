@@ -49,7 +49,7 @@ export function BookOverlay() {
       aria-labelledby="book-overlay-title"
       className="fixed inset-0 z-40 flex items-center justify-center bg-black/75 p-2 backdrop-blur-md sm:p-5 print:static print:block print:bg-white print:p-0"
     >
-      <div className="flex h-full max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950/95 shadow-2xl print:max-h-none print:max-w-none print:rounded-none print:border-none print:bg-white print:shadow-none">
+      <div className="flex h-full max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950/95 shadow-2xl print:block print:h-auto print:max-h-none print:max-w-none print:overflow-visible print:rounded-none print:border-none print:bg-white print:shadow-none">
         {/* Header & Mode Switcher */}
         <header className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 bg-zinc-950 px-4 py-3 sm:px-6">
           <div className="min-w-0 flex-1">
