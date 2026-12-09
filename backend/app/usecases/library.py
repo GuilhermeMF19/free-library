@@ -14,7 +14,12 @@ from app.catalog import (
 )
 from app.models import Book, Library, RoomItem, Shelf, User
 from app.plans import PlanLimitExceededError, get_plan_limits
-from app.schemas import (
+from app.modules.library.exceptions import (
+    LibraryNotFoundError,
+    ShelfNotEmptyError,
+    ShelfNotFoundError,
+)
+from app.modules.library.schemas import (
     BookSummaryOut,
     LibraryResponse,
     LibraryThemeUpdateRequest,
@@ -23,17 +28,6 @@ from app.schemas import (
     ShelfOut,
     ShelfRenameRequest,
 )
-
-
-class ShelfNotEmptyError(Exception):
-    """Raised when attempting to remove or replace a bookcase slot that contains books."""
-
-    def __init__(self, slot_key: str, book_count: int) -> None:
-        self.slot_key = slot_key
-        self.book_count = book_count
-        super().__init__(
-            f"Bookcase slot '{slot_key}' still contains {book_count} book(s)"
-        )
 
 
 async def get_user_library_row(db: AsyncSession, user_id: UUID) -> Library:
@@ -45,10 +39,7 @@ async def get_user_library_row(db: AsyncSession, user_id: UUID) -> Library:
     )
     library = result.scalars().first()
     if library is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Library not found",
-        )
+        raise LibraryNotFoundError()
     return library
 
 
@@ -389,10 +380,7 @@ async def update_shelf(
     )
     shelf = shelf_res.scalar_one_or_none()
     if shelf is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Shelf not found",
-        )
+        raise ShelfNotFoundError()
 
     if payload.name is not None:
         clean_name = payload.name.strip()
@@ -422,10 +410,7 @@ async def update_shelf(
             )
         )
         if target_item_res.scalar_one_or_none() is None:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Target bookcase not found",
-            )
+            raise ShelfNotFoundError("Target bookcase not found")
 
         occupant_res = await db.execute(
             select(Shelf).where(

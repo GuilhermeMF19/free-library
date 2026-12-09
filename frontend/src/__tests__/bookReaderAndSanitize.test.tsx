@@ -110,6 +110,61 @@ describe('renderSafeMarkdown e paginateMarkdown', () => {
     expect(matchedIndex).toBeGreaterThan(0);
     expect(pages[matchedIndex].markdown).toContain('inversão de dependência');
   });
+
+  it('splits pages on explicit page breaks (---, <!-- pagebreak -->, \\f) outside code fences', () => {
+    const md = [
+      '# Página 1',
+      '',
+      'Texto curto na primeira página.',
+      '',
+      '---',
+      '',
+      '# Página 2',
+      '',
+      '```md',
+      '---',
+      '```',
+      '',
+      '<!-- pagebreak -->',
+      '',
+      '# Página 3',
+      '',
+      'Última página.',
+    ].join('\n');
+
+    const pages = paginateMarkdown(md, 1100);
+    expect(pages).toHaveLength(3);
+    expect(pages[0].markdown).toContain('Texto curto na primeira página.');
+    expect(pages[0].markdown).not.toContain('Página 2');
+    expect(pages[1].markdown).toContain('```md\n---\n```');
+    expect(pages[2].markdown).toContain('Última página.');
+  });
+
+  it('ignores leading, trailing, and consecutive empty page breaks without creating blank pages', () => {
+    const md = '\n---\n\n---\n\nConteúdo único\n\n---\n\n';
+    const pages = paginateMarkdown(md, 1100);
+    expect(pages).toHaveLength(1);
+    expect(pages[0].markdown).toBe('Conteúdo único');
+  });
+
+  it('splits pages on \\f form feeds outside ~~~ fences and numbers pages sequentially', () => {
+    const md = [
+      'Seção A',
+      '\f',
+      '~~~text',
+      '\f',
+      '---',
+      '~~~',
+      'Seção B\fSeção C',
+    ].join('\n');
+
+    const pages = paginateMarkdown(md, 1100);
+    expect(pages.map((p) => p.pageNumber)).toEqual([1, 2, 3]);
+    expect(pages[0].markdown).toBe('Seção A');
+    expect(pages[1].markdown).toContain('~~~text\n\f\n---\n~~~');
+    expect(pages[1].markdown).toContain('Seção B');
+    expect(pages[2].markdown).toBe('Seção C');
+  });
 });
 
 describe('BookOverlay, BookFlipReader e ImportBookModal', () => {
