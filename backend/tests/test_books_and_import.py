@@ -494,3 +494,29 @@ async def test_user_cannot_read_or_modify_another_users_book(client: AsyncClient
             headers=headers_b,
         )
     ).status_code == 404
+
+
+def test_extract_document_content_normalizes_txt_formfeed_and_whitespace():
+    from app.services.importers import extract_document_content
+
+    raw = "Primeiro parágrafo.\n\n\n\nSegundo parágrafo.\fPágina dois.\n"
+    title, content_md, source_type = extract_document_content(
+        "notas.txt", raw.encode("utf-8"), 1024 * 1024
+    )
+    assert title == "notas"
+    assert source_type == "txt"
+    assert "\f" not in content_md
+    assert "---" in content_md
+    assert "Primeiro parágrafo.\n\nSegundo parágrafo." in content_md
+    assert "Página dois." in content_md
+
+
+def test_extract_pdf_text_collapses_layout_spaces_and_keeps_page_breaks():
+    from app.services.importers import _clean_extracted_pdf_page
+
+    noisy = "   Capítulo   1   Introdução   \n\n\n   •   Primeiro   item  \n   Texto   com   espaços   largos.   "
+    cleaned = _clean_extracted_pdf_page(noisy)
+    assert "Capítulo 1 Introdução" in cleaned
+    assert "- Primeiro item" in cleaned
+    assert "Texto com espaços largos." in cleaned
+    assert "\n\n\n" not in cleaned

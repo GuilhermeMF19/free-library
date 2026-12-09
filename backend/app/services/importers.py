@@ -1,3 +1,4 @@
+import re
 from io import BytesIO
 from pathlib import Path
 
@@ -45,6 +46,29 @@ def _extract_markdown_title(text: str, fallback: str) -> str:
     return fallback
 
 
+def _clean_extracted_pdf_page(raw_text: str) -> str:
+    """Clean layout whitespace, bullet markers, and excess blank lines from a PDF page."""
+    normalized_lines: list[str] = []
+    for line in raw_text.replace("\x00", "").splitlines():
+        collapsed = re.sub(r"[ \t]{2,}", " ", line).strip()
+        if collapsed.startswith(("• ", "◦ ", "▪ ", "– ")):
+            normalized_lines.append(f"- {collapsed[2:].strip()}")
+        else:
+            normalized_lines.append(collapsed)
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(normalized_lines)).strip()
+
+
+def _normalize_txt_content(raw_text: str) -> str:
+    """Normalize .txt whitespace and convert form-feed page breaks into Markdown rules."""
+    sections: list[str] = []
+    for section in raw_text.split("\f"):
+        trimmed_lines = "\n".join(line.rstrip() for line in section.splitlines())
+        cleaned = re.sub(r"\n{3,}", "\n\n", trimmed_lines).strip()
+        if cleaned:
+            sections.append(cleaned)
+    return "\n\n---\n\n".join(sections)
+
+
 def _extract_pdf_text(data: bytes) -> str:
     """Extract readable text from an unencrypted PDF payload."""
     try:
@@ -56,18 +80,10 @@ def _extract_pdf_text(data: bytes) -> str:
             )
         pages_text: list[str] = []
         for page in reader.pages:
-            raw_text = (page.extract_text(extraction_mode="layout") or "").replace("\x00", "")
+            raw_text = page.extract_text(extraction_mode="layout") or ""
             if not raw_text.strip():
-                raw_text = (page.extract_text() or "").replace("\x00", "")
-            cleaned_lines = [line.rstrip() for line in raw_text.splitlines()]
-            normalized_lines: list[str] = []
-            for line in cleaned_lines:
-                stripped = line.lstrip()
-                if stripped.startswith(("• ", "◦ ", "▪ ", "– ")):
-                    normalized_lines.append(f"- {stripped[2:]}")
-                else:
-                    normalized_lines.append(line)
-            page_text = "\n".join(normalized_lines).strip()
+                raw_text = page.extract_text() or ""
+            page_text = _clean_extracted_pdf_page(raw_text)
             if page_text:
                 pages_text.append(page_text)
     except ImportValidationError:
@@ -119,7 +135,8 @@ def extract_document_content(
         content_md = _extract_pdf_text(data)
         return fallback_title, content_md, source_type
 
-    text = _decode_text_bytes(data).strip()
+    decoded = _decode_text_bytes(data)
+    text = _normalize_txt_content(decoded) if suffix == ".txt" else decoded.strip()
     if not text:
         raise ImportValidationError(
             status_code=422,
