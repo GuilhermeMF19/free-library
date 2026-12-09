@@ -5,12 +5,14 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from app.modules.library.exceptions import SlugAlreadyTakenError
 from app.plans import PlanLimitExceededError
 from app.routers.auth import router as auth_router
 from app.routers.books import router as books_router
 from app.routers.demo import router as demo_router
 from app.routers.library import ShelfNotEmptyError, router as library_router
 from app.routers.search import router as search_router
+from app.routers.shared import router as shared_router
 from app.services.embeddings import get_embedding_provider
 from app.services.indexer import BookIndexer
 
@@ -45,6 +47,7 @@ app.include_router(library_router)
 app.include_router(books_router)
 app.include_router(search_router)
 app.include_router(demo_router)
+app.include_router(shared_router)
 
 
 @app.exception_handler(PlanLimitExceededError)
@@ -76,6 +79,22 @@ async def shelf_not_empty_handler(
             "code": "SHELF_NOT_EMPTY",
             "slot_key": exc.slot_key,
             "book_count": exc.book_count,
+            "detail": str(exc),
+        },
+    )
+
+
+@app.exception_handler(SlugAlreadyTakenError)
+async def slug_already_taken_handler(
+    _request: Request,
+    exc: SlugAlreadyTakenError,
+) -> JSONResponse:
+    """Return structured HTTP 409 payload when a public slug is already in use."""
+    return JSONResponse(
+        status_code=409,
+        content={
+            "code": "SLUG_ALREADY_TAKEN",
+            "slug": exc.slug,
             "detail": str(exc),
         },
     )

@@ -24,3 +24,11 @@ class ShelfNotFoundError(HTTPException):
 
     def __init__(self, detail: str = "Shelf not found") -> None:
         super().__init__(status_code=status.HTTP_404_NOT_FOUND, detail=detail)
+
+
+class SlugAlreadyTakenError(Exception):
+    """Raised when a requested public_slug is already claimed by another library."""
+
+    def __init__(self, slug: str) -> None:
+        self.slug = slug
+        super().__init__(f"Public slug '{slug}' is already in use")

@@ -1,3 +1,6 @@
+import re
+import secrets
+import unicodedata
 from uuid import UUID
 
 from fastapi import HTTPException, status
@@ -18,11 +21,13 @@ from app.modules.library.exceptions import (
     LibraryNotFoundError,
     ShelfNotEmptyError,
     ShelfNotFoundError,
+    SlugAlreadyTakenError,
 )
 from app.modules.library.schemas import (
     BookSummaryOut,
     LibraryResponse,
     LibraryThemeUpdateRequest,
+    LibraryVisibilityUpdateRequest,
     RoomItemOut,
     RoomSlotUpsertRequest,
     ShelfOut,
@@ -446,3 +451,87 @@ async def update_shelf(
         capacity=shelf.capacity,
         book_count=book_count,
     )
+
+
+_SLUG_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+
+
+def normalize_public_slug(raw: str) -> str:
+    """Normalize a user-supplied or library-derived string into a URL-safe slug."""
+    ascii_text = (
+        unicodedata.normalize("NFKD", raw)
+        .encode("ascii", "ignore")
+        .decode("ascii")
+        .lower()
+    )
+    collapsed = re.sub(r"[^a-z0-9]+", "-", ascii_text).strip("-")
+    return collapsed[:60].rstrip("-")
+
+
+async def _slug_exists(
+    db: AsyncSession, slug: str, exclude_library_id: UUID
+) -> bool:
+    existing = await db.execute(
+        select(Library.id).where(
+            Library.public_slug == slug,
+            Library.id != exclude_library_id,
+        )
+    )
+    return existing.scalar_one_or_none() is not None
+
+
+async def _generate_unique_slug(
+    db: AsyncSession, base_name: str, library_id: UUID
+) -> str:
+    base = normalize_public_slug(base_name)
+    if len(base) < 3:
+        base = "biblioteca"
+    candidate = base[:60].rstrip("-")
+    if not await _slug_exists(db, candidate, library_id):
+        return candidate
+    for _ in range(8):
+        suffix = secrets.token_hex(3)
+        trimmed = base[: 60 - len(suffix) - 1].rstrip("-")
+        candidate = f"{trimmed}-{suffix}"
+        if not await _slug_exists(db, candidate, library_id):
+            return candidate
+    return f"biblioteca-{secrets.token_hex(6)}"
+
+
+async def update_library_visibility(
+    db: AsyncSession,
+    *,
+    user: User,
+    payload: LibraryVisibilityUpdateRequest,
+) -> LibraryResponse:
+    """Update library visibility, normalized public_slug, and share_token."""
+    library = await get_user_library_row(db, user.id)
+    library.visibility = payload.visibility
+
+    if payload.public_slug is not None:
+        normalized = normalize_public_slug(payload.public_slug)
+        if (
+            len(normalized) < 3
+            or len(normalized) > 60
+            or not _SLUG_PATTERN.match(normalized)
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Slug inválido. Use entre 3 e 60 caracteres alfanuméricos ou hifens.",
+            )
+        if await _slug_exists(db, normalized, library.id):
+            raise SlugAlreadyTakenError(normalized)
+        library.public_slug = normalized
+    elif payload.visibility == "public" and not library.public_slug:
+        library.public_slug = await _generate_unique_slug(
+            db, library.name, library.id
+        )
+
+    if payload.regenerate_share_token or (
+        payload.visibility == "unlisted" and not library.share_token
+    ):
+        library.share_token = secrets.token_urlsafe(24)
+
+    await db.commit()
+    await db.refresh(library)
+    return await build_library_response(db, library)
