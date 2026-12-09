@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://library:library@localhost:5432/library"
     jwt_secret: str = "dev-secret-key-change-in-production!"
     embedding_provider: str = "fastembed"
-    embedding_model: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+    embedding_model: str = "intfloat/multilingual-e5-small"
     allow_demo_plan_switch: bool = False
     max_upload_bytes: int = 10_485_760
 

@@ -26,7 +26,7 @@ class EmbeddingProvider(Protocol):
 class FastEmbedProvider:
     """ONNX-based embedding provider using fastembed (no PyTorch dependency)."""
 
-    def __init__(self, model_name: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2") -> None:
+    def __init__(self, model_name: str = "intfloat/multilingual-e5-small") -> None:
         self.model_name = model_name
         self._model = None
         self._model_lock = threading.Lock()
@@ -36,6 +36,21 @@ class FastEmbedProvider:
             with self._model_lock:
                 if self._model is None:
                     from fastembed import TextEmbedding
+                    from fastembed.common.model_description import ModelSource, PoolingType
+
+                    if self.model_name == "intfloat/multilingual-e5-small":
+                        supported = {
+                            m["model"] for m in TextEmbedding.list_supported_models()
+                        }
+                        if self.model_name not in supported:
+                            TextEmbedding.add_custom_model(
+                                model="intfloat/multilingual-e5-small",
+                                pooling=PoolingType.MEAN,
+                                normalization=True,
+                                sources=ModelSource(hf="Xenova/multilingual-e5-small"),
+                                dim=384,
+                                model_file="onnx/model_quantized.onnx",
+                            )
 
                     self._model = TextEmbedding(model_name=self.model_name)
         return self._model
