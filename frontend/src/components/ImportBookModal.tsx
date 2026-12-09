@@ -2,6 +2,7 @@ import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { FileUp, Upload, X } from 'lucide-react';
 import { apiClient, isPlanLimitError } from '../api/client';
 import { useLibraryStore } from '../store/useLibraryStore';
+import { CustomSelect } from './CustomSelect';
 
 const MAX_IMPORT_BYTES = 10_485_760; // 10 MB
 const ALLOWED_EXTENSIONS = ['.md', '.txt', '.pdf'];
@@ -185,18 +186,16 @@ export function ImportBookModal({ open, onClose }: ImportBookModalProps) {
               >
                 Prateleira de destino
               </label>
-              <select
-                id="import-book-shelf"
+              <CustomSelect
+                ariaLabel="Prateleira de destino"
                 value={shelfId}
-                onChange={(e) => setShelfId(e.target.value)}
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 focus:border-amber-500 focus:outline-none"
-              >
-                {library.shelves.map((shelf) => (
-                  <option key={shelf.id} value={shelf.id}>
-                    {shelf.name}
-                  </option>
-                ))}
-              </select>
+                buttonClassName="rounded-xl bg-zinc-900 px-3 py-2 text-sm"
+                options={library.shelves.map((shelf) => ({
+                  value: shelf.id,
+                  label: shelf.name,
+                }))}
+                onChange={setShelfId}
+              />
             </div>
           )}
 

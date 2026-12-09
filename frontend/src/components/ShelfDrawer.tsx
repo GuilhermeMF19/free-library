@@ -14,6 +14,7 @@ import { apiClient } from '../api/client';
 import { MAX_VISIBLE_SPINES_PER_SHELF } from '../scene/shelfPacking';
 import { useLibraryStore } from '../store/useLibraryStore';
 import type { ShelfDTO } from '../types/api';
+import { CustomSelect } from './CustomSelect';
 
 interface ShelfDrawerProps {
   open: boolean;
@@ -287,7 +288,7 @@ export function ShelfDrawer({
             return (
               <div
                 key={shelf.id}
-                className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/50"
+                className="rounded-xl border border-zinc-800 bg-zinc-900/50"
               >
                 <div className="flex items-center justify-between gap-2 px-3.5 py-3">
                   <div className="min-w-0 flex-1">
@@ -409,30 +410,21 @@ export function ShelfDrawer({
                   <div className="border-t border-zinc-800/80 bg-zinc-950/60 px-3.5 py-2.5">
                     {bookcases.length > 1 && (
                       <div className="mb-2.5 flex items-center justify-between gap-2 rounded-lg border border-zinc-800/70 bg-zinc-900/40 px-2.5 py-1.5">
-                        <span className="text-[11px] text-zinc-400">Estante:</span>
-                        <select
-                          aria-label={`Escolher estante para ${shelf.name}`}
+                        <span className="shrink-0 text-[11px] text-zinc-400">Estante:</span>
+                        <CustomSelect
+                          ariaLabel={`Escolher estante para ${shelf.name}`}
                           value={shelf.room_item_id}
                           disabled={savingRename}
-                          onChange={(e) =>
-                            void reorderOrMoveShelf(
-                              shelf,
-                              e.target.value,
-                              shelf.position_index,
-                            )
+                          className="min-w-0 flex-1"
+                          buttonClassName="py-1 text-[11px]"
+                          options={bookcases.map((bc) => ({
+                            value: bc.id,
+                            label: catalog?.slots[bc.slot_key]?.name ?? bc.slot_key,
+                          }))}
+                          onChange={(val) =>
+                            void reorderOrMoveShelf(shelf, val, shelf.position_index)
                           }
-                          className="rounded-md border border-zinc-700 bg-zinc-950 px-2 py-1 text-[11px] text-zinc-200 focus:border-amber-500/60 focus:outline-none disabled:opacity-50"
-                        >
-                          {bookcases.map((bc) => {
-                            const label =
-                              catalog?.slots[bc.slot_key]?.name ?? bc.slot_key;
-                            return (
-                              <option key={bc.id} value={bc.id}>
-                                {label}
-                              </option>
-                            );
-                          })}
-                        </select>
+                        />
                       </div>
                     )}
                     {shelfBooks.length === 0 ? (
@@ -478,21 +470,20 @@ export function ShelfDrawer({
                                 <span className="shrink-0 text-[10px] text-zinc-500">
                                   Mover para:
                                 </span>
-                                <select
-                                  aria-label={`Mover ${book.title} para outra prateleira`}
+                                <CustomSelect
+                                  ariaLabel={`Mover ${book.title} para outra prateleira`}
                                   value={book.shelf_id}
                                   disabled={movingBookId === book.id}
-                                  onChange={(e) =>
-                                    void moveBookToShelf(book.id, e.target.value)
+                                  className="min-w-0 flex-1"
+                                  buttonClassName="py-1 text-[11px]"
+                                  options={sortedShelves.map((dest) => ({
+                                    value: dest.id,
+                                    label: dest.name,
+                                  }))}
+                                  onChange={(val) =>
+                                    void moveBookToShelf(book.id, val)
                                   }
-                                  className="min-w-0 flex-1 rounded-md border border-zinc-700 bg-zinc-950 px-2 py-1 text-[11px] text-zinc-300 focus:border-amber-500/60 focus:outline-none disabled:opacity-50"
-                                >
-                                  {sortedShelves.map((dest) => (
-                                    <option key={dest.id} value={dest.id}>
-                                      {dest.name}
-                                    </option>
-                                  ))}
-                                </select>
+                                />
                               </div>
                             )}
                           </li>

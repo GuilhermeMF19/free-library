@@ -7,6 +7,7 @@ import {
 } from '../api/client';
 import type {
   BookDetailDTO,
+  BookSummaryDTO,
   CatalogPayload,
   LibraryPayload,
   LibraryThemeUpdatePayload,
@@ -27,6 +28,7 @@ export interface LibraryStoreState {
   library: LibraryPayload | null;
   catalog: CatalogPayload | null;
   activeBook: BookDetailDTO | null;
+  highlightedBook: { book: BookSummaryDTO; isTouch: boolean } | null;
   targetPageSnippet: string | null;
   cameraFocus: string | null;
   planLimitModal: PlanLimitError | null;
@@ -47,6 +49,9 @@ export interface LibraryStoreState {
   closeBook: () => void;
   search: (query: string, limit?: number) => Promise<SearchResponseDTO>;
   setActiveBook: (book: BookDetailDTO | null, targetSnippet?: string | null) => void;
+  setHighlightedBook: (
+    item: { book: BookSummaryDTO; isTouch: boolean } | null,
+  ) => void;
   setLibrary: (library: LibraryPayload | null) => void;
   setCameraFocus: (focus: string | null) => void;
   setAuthModalOpen: (open: boolean) => void;
@@ -78,6 +83,7 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
     library: null,
     catalog: null,
     activeBook: null,
+    highlightedBook: null,
     targetPageSnippet: null,
     cameraFocus: 'overview',
     planLimitModal: null,
@@ -381,6 +387,8 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
 
     setActiveBook: (book, targetSnippet = null) =>
       set({ activeBook: book, targetPageSnippet: targetSnippet }),
+
+    setHighlightedBook: (highlightedBook) => set({ highlightedBook }),
 
     setLibrary: (library) => set({ library }),
 

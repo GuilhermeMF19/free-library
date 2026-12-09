@@ -63,7 +63,7 @@ export function packShelfBooks(books: BookSummaryDTO[]): PackedShelfResult {
   let cursorX = SHELF_START_X;
   const visible: PlacedBook[] = visibleBooks.map((book) => {
     const seed = hashString(book.id);
-    const thickness = 0.038 + unitRandom(seed, 1) * 0.028; // [0.038, 0.066]
+    const thickness = 0.050 + unitRandom(seed, 1) * 0.024; // [0.050, 0.074]
     const height = 0.28 + unitRandom(seed, 2) * 0.12; // [0.28, 0.40]
     const depth = 0.21 + unitRandom(seed, 3) * 0.05; // [0.21, 0.26]
     const color =

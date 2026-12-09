@@ -16,6 +16,7 @@ import {
 import { apiClient, isPlanLimitError } from './api/client';
 import { AuthModal } from './components/AuthModal';
 import { BookOverlay } from './components/BookOverlay';
+import { CustomSelect } from './components/CustomSelect';
 import { CustomizationDrawer } from './components/CustomizationDrawer';
 import { DemoBanner } from './components/DemoBanner';
 import { ImportBookModal } from './components/ImportBookModal';
@@ -32,6 +33,9 @@ export function App() {
   const library = useLibraryStore((s) => s.library);
   const catalog = useLibraryStore((s) => s.catalog);
   const cameraFocus = useLibraryStore((s) => s.cameraFocus);
+  const highlightedBook = useLibraryStore((s) => s.highlightedBook);
+  const openBook = useLibraryStore((s) => s.openBook);
+  const setHighlightedBook = useLibraryStore((s) => s.setHighlightedBook);
   const loading = useLibraryStore((s) => s.loading);
   const error = useLibraryStore((s) => s.error);
   const initialize = useLibraryStore((s) => s.initialize);
@@ -254,6 +258,41 @@ export function App() {
           </div>
         )}
 
+        {/* Highlighted Book Floating Banner (never clipped on mobile) */}
+        {library && highlightedBook && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-24 z-20 flex justify-center px-4 sm:bottom-20">
+            <div className="pointer-events-auto flex max-w-md items-center gap-3 rounded-2xl border border-amber-500/45 bg-zinc-950/95 px-4 py-2.5 shadow-2xl backdrop-blur-md">
+              <span
+                className="h-6 w-2 shrink-0 rounded-sm"
+                style={{ backgroundColor: highlightedBook.book.spine_color || '#7c4d25' }}
+              />
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold leading-snug text-zinc-100 sm:text-sm">
+                  {highlightedBook.book.title}
+                </p>
+                {highlightedBook.isTouch && (
+                  <p className="text-[11px] text-amber-400">
+                    Toque novamente no livro ou abra por aqui
+                  </p>
+                )}
+              </div>
+              {highlightedBook.isTouch && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const id = highlightedBook.book.id;
+                    setHighlightedBook(null);
+                    void openBook(id);
+                  }}
+                  className="shrink-0 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-amber-400"
+                >
+                  Abrir
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Bottom Floating HUD */}
         {library && (
           <div className="pointer-events-none absolute inset-x-0 bottom-5 z-20 flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6">
@@ -428,17 +467,16 @@ export function App() {
                   <label className="mb-1 block text-xs font-medium text-zinc-400">
                     Prateleira
                   </label>
-                  <select
+                  <CustomSelect
+                    ariaLabel="Prateleira"
                     value={newBookShelfId}
-                    onChange={(e) => setNewBookShelfId(e.target.value)}
-                    className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 focus:border-amber-500 focus:outline-none"
-                  >
-                    {library.shelves.map((shelf) => (
-                      <option key={shelf.id} value={shelf.id}>
-                        {shelf.name}
-                      </option>
-                    ))}
-                  </select>
+                    buttonClassName="rounded-xl bg-zinc-900 px-3 py-2 text-sm"
+                    options={library.shelves.map((shelf) => ({
+                      value: shelf.id,
+                      label: shelf.name,
+                    }))}
+                    onChange={setNewBookShelfId}
+                  />
                 </div>
               )}
 

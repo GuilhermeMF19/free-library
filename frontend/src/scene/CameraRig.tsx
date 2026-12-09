@@ -16,7 +16,7 @@ interface CameraRigProps {
 
 export function CameraRig({ cameraFocus }: CameraRigProps) {
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
-  const { camera } = useThree();
+  const { camera, size } = useThree();
 
   const desiredPos = useRef(new THREE.Vector3(...getCameraPreset('overview').position));
   const desiredTarget = useRef(new THREE.Vector3(...getCameraPreset('overview').target));
@@ -31,13 +31,22 @@ export function CameraRig({ cameraFocus }: CameraRigProps) {
     const clamped = clampCameraZoom(preset.position, preset.target);
     desiredPos.current.set(...clamped.position);
     desiredTarget.current.set(...clamped.target);
-    desiredZoom.current = cameraFocus?.startsWith('wall_')
-      ? typeof window !== 'undefined' && window.innerWidth < 640
-        ? 1.55
-        : 1.95
-      : 1;
+    if (cameraFocus?.startsWith('wall_')) {
+      const aspect = Math.max(0.35, size.width / Math.max(1, size.height));
+      const dist = Math.hypot(
+        clamped.position[0] - clamped.target[0],
+        clamped.position[1] - clamped.target[1],
+        clamped.position[2] - clamped.target[2],
+      );
+      const visibleWidthAtZoom1 = 2 * dist * Math.tan(THREE.MathUtils.degToRad(19)) * aspect;
+      // Fit the 1.84m bookcase + margin without cutting off left/right books on portrait mobile
+      const idealZoom = visibleWidthAtZoom1 / 2.02;
+      desiredZoom.current = Math.min(2.6, Math.max(1.02, idealZoom));
+    } else {
+      desiredZoom.current = 1;
+    }
     transitioning.current = true;
-  }, [cameraFocus]);
+  }, [cameraFocus, size.width, size.height]);
 
   useFrame((_, delta) => {
     const controls = controlsRef.current;
