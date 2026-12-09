@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from app.plans import PlanLimitExceededError
 from app.routers.auth import router as auth_router
 from app.routers.books import router as books_router
+from app.routers.demo import router as demo_router
 from app.routers.library import ShelfNotEmptyError, router as library_router
 from app.routers.search import router as search_router
 from app.services.embeddings import get_embedding_provider
@@ -36,6 +37,7 @@ app.include_router(auth_router)
 app.include_router(library_router)
 app.include_router(books_router)
 app.include_router(search_router)
+app.include_router(demo_router)
 
 
 @app.exception_handler(PlanLimitExceededError)

@@ -1,11 +1,31 @@
+import re
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from email_validator import EmailNotValidError, validate_email
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field
 
 from app.models import User
 from app.plans import get_plan_limits
+
+_LOCAL_DOMAIN_EMAIL_RE = re.compile(
+    r"^[^@\s]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.local$", re.IGNORECASE
+)
+
+
+def _validate_account_email(value: str) -> str:
+    """Validate standard emails and allow the seeded internal .local evaluator account."""
+    candidate = value.strip()
+    if _LOCAL_DOMAIN_EMAIL_RE.match(candidate):
+        return candidate.lower()
+    try:
+        return validate_email(candidate, check_deliverability=False).normalized
+    except EmailNotValidError as exc:
+        raise ValueError(str(exc)) from exc
+
+
+AccountEmail = Annotated[str, AfterValidator(_validate_account_email)]
 
 
 class PlanLimitsOut(BaseModel):
@@ -25,7 +45,7 @@ class UserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
-    email: EmailStr
+    email: AccountEmail
     name: str
     plan_tier: Literal["free", "premium"]
     created_at: datetime
@@ -64,7 +84,7 @@ class RegisterRequest(BaseModel):
 class LoginRequest(BaseModel):
     """Payload for authenticating with email and password."""
 
-    email: EmailStr
+    email: AccountEmail
     password: str = Field(min_length=1, max_length=128)
 
 
