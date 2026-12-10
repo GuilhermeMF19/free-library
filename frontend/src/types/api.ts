@@ -258,6 +258,89 @@ export interface CatalogPayload {
   lighting_presets: Record<string, LightingPresetEntry>;
 }
 
+export interface StudyCardDTO {
+  id: string;
+  book_id: string | null;
+  heading_context: string | null;
+  prompt: string;
+  answer: string;
+  card_type: 'flashcard' | 'open_question' | string;
+  ease_factor: number;
+  interval_days: number;
+  repetitions: number;
+  next_review_at: string;
+  last_reviewed_at: string | null;
+  created_at: string;
+}
+
+export interface GamificationEventResult {
+  xp_gained: number;
+  total_xp: number;
+  level: number;
+  leveled_up: boolean;
+  elo: EloOut;
+  elo_changed: boolean;
+  current_streak_days: number;
+  newly_unlocked: AchievementDTO[];
+}
+
+export interface PomodoroSessionDTO {
+  id: string;
+  book_id: string | null;
+  duration_minutes: number;
+  completed_at: string;
+  notes: string | null;
+  gamification: GamificationEventResult;
+}
+
+export interface PomodoroSummaryDTO {
+  total_sessions: number;
+  total_minutes: number;
+  week_sessions: number;
+  week_minutes: number;
+}
+
+export interface StudyReviewResponseDTO {
+  card: StudyCardDTO;
+  gamification: GamificationEventResult;
+}
+
+export interface StudyPreferencesDTO {
+  pomodoro_focus_min: number;
+  pomodoro_short_break_min: number;
+  pomodoro_long_break_min: number;
+  email_reminders_enabled: boolean;
+  reminder_hour_utc: number;
+}
+
+export interface AssistantCitationDTO {
+  book_id: string;
+  title: string;
+  heading_context: string | null;
+  highlight: string;
+  score: number;
+}
+
+export interface AssistantToolResultDTO {
+  tool: string;
+  ok: boolean;
+  message: string;
+  data?: Record<string, unknown>;
+}
+
+export interface AssistantClientActionDTO {
+  type: 'START_POMODORO';
+  minutes: number;
+  book_id: string | null;
+}
+
+export interface AssistantChatResponseDTO {
+  reply: string;
+  citations: AssistantCitationDTO[];
+  tool_results: AssistantToolResultDTO[];
+  client_action: AssistantClientActionDTO | null;
+}
+
 export interface PlanLimitError {
   code: 'PLAN_LIMIT_REACHED';
   resource: string;

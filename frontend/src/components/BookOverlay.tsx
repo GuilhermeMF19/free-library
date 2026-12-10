@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { BookOpen, FileText, Pencil, X } from 'lucide-react';
+import { BookOpen, FileText, Pencil, Sparkles, X } from 'lucide-react';
 import { useLibraryStore } from '../store/useLibraryStore';
+import { useStudyStore } from '../store/useStudyStore';
 import { BookFlipReader } from './BookFlipReader';
 import { BookInlineEditor } from './BookInlineEditor';
 import { BookPdfView } from './BookPdfView';
@@ -14,6 +15,7 @@ export function BookOverlay() {
   const library = useLibraryStore((s) => s.library);
   const closeBook = useLibraryStore((s) => s.closeBook);
   const setActiveBook = useLibraryStore((s) => s.setActiveBook);
+  const openAssistantWithPrompt = useStudyStore((s) => s.openAssistantWithPrompt);
 
   const [activeTab, setActiveTab] = useState<OverlayTab>('read');
   const isReadOnly = mode === 'shared_readonly';
@@ -135,6 +137,21 @@ export function BookOverlay() {
                 <span className="hidden sm:inline">Documento (PDF)</span>
               </button>
             </div>
+
+            {mode === 'authenticated' && (
+              <button
+                type="button"
+                onClick={() =>
+                  openAssistantWithPrompt(
+                    `Gere 3 questões de Active Recall sobre o livro "${activeBook.title}".`,
+                  )
+                }
+                className="hidden items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-300 transition hover:bg-amber-500/20 sm:inline-flex"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                Perguntar à IA
+              </button>
+            )}
 
             <button
               type="button"

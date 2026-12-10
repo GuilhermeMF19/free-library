@@ -3,6 +3,7 @@ import { useMatch, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   BookOpen,
+  Brain,
   Layers,
   LogIn,
   LogOut,
@@ -12,6 +13,7 @@ import {
   Search,
   Share2,
   SlidersHorizontal,
+  Sparkles,
   Upload,
   User,
   X,
@@ -20,6 +22,7 @@ import {
 } from 'lucide-react';
 import { apiClient, isPlanLimitError } from './api/client';
 import { AchievementToast } from './components/AchievementToast';
+import { AssistantDrawer } from './components/AssistantDrawer';
 import { AuthModal } from './components/AuthModal';
 import { BookOverlay } from './components/BookOverlay';
 import { CustomSelect } from './components/CustomSelect';
@@ -28,13 +31,16 @@ import { DemoBanner } from './components/DemoBanner';
 import { EloBadge, getEloRingClass } from './components/EloBadge';
 import { ImportBookModal } from './components/ImportBookModal';
 import { PlanLimitModal } from './components/PlanLimitModal';
+import { PomodoroWidget } from './components/PomodoroWidget';
 import { SearchModal } from './components/SearchModal';
 import { ShareModal } from './components/ShareModal';
 import { ShelfDrawer } from './components/ShelfDrawer';
 import { ProfilePage } from './pages/ProfilePage';
+import { StudyPage } from './pages/StudyPage';
 import { LibraryCanvas } from './scene/LibraryCanvas';
 import { getCameraPreset } from './scene/slotLayout';
 import { useLibraryStore } from './store/useLibraryStore';
+import { useStudyStore } from './store/useStudyStore';
 
 export function App() {
   const mode = useLibraryStore((s) => s.mode);
@@ -66,11 +72,15 @@ export function App() {
 
   const navigate = useNavigate();
   const profileMatch = useMatch('/perfil');
+  const studyMatch = useMatch('/estudo');
   const slugMatch = useMatch('/b/:slug');
   const tokenMatch = useMatch('/s/:token');
   const sharedSlug = slugMatch?.params.slug;
   const sharedToken = tokenMatch?.params.token;
   const isSharedReadOnly = mode === 'shared_readonly';
+
+  const assistantOpen = useStudyStore((s) => s.assistantOpen);
+  const setAssistantOpen = useStudyStore((s) => s.setAssistantOpen);
 
   const [newBookModalOpen, setNewBookModalOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
@@ -173,6 +183,23 @@ export function App() {
 
   const activeToast = achievementQueue[0] ?? null;
 
+  if (studyMatch) {
+    return (
+      <>
+        <StudyPage />
+        <PomodoroWidget />
+        {activeToast && (
+          <div className="pointer-events-none fixed right-4 top-4 z-50">
+            <AchievementToast
+              achievement={activeToast}
+              onDismiss={() => dismissAchievement(activeToast.key)}
+            />
+          </div>
+        )}
+      </>
+    );
+  }
+
   if (profileMatch) {
     return (
       <>
@@ -250,6 +277,23 @@ export function App() {
             </button>
           ) : mode === 'authenticated' && user ? (
             <>
+              <button
+                type="button"
+                onClick={() => navigate('/estudo')}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-amber-500/50 hover:text-amber-200"
+              >
+                <Brain className="h-3.5 w-3.5 text-amber-400" />
+                Estudar
+              </button>
+              <button
+                type="button"
+                data-testid="assistant-toggle-button"
+                onClick={() => setAssistantOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-amber-500/50 hover:text-amber-200"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-amber-400" />
+                IA
+              </button>
               <button
                 type="button"
                 onClick={() => setShareModalOpen(true)}
@@ -629,6 +673,13 @@ export function App() {
       )}
 
       <BookOverlay />
+      {!isSharedReadOnly && <PomodoroWidget />}
+      {!isSharedReadOnly && (
+        <AssistantDrawer
+          open={assistantOpen}
+          onClose={() => setAssistantOpen(false)}
+        />
+      )}
       <SearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
       <ImportBookModal open={importModalOpen} onClose={() => setImportModalOpen(false)} />
       <AuthModal />
