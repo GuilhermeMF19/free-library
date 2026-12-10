@@ -3,6 +3,7 @@ import uuid
 
 from fastapi import HTTPException
 from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import (
@@ -172,14 +173,17 @@ async def create_study_card(
 
 
 async def get_owned_study_card(
-    db: AsyncSession, user_id: uuid.UUID, card_id: uuid.UUID
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    card_id: uuid.UUID,
+    *,
+    for_update: bool = False,
 ) -> StudyCard:
     """Fetch a study card verifying strict ownership."""
-    card = (
-        await db.execute(
-            select(StudyCard).where(StudyCard.id == card_id, StudyCard.user_id == user_id)
-        )
-    ).scalar_one_or_none()
+    stmt = select(StudyCard).where(StudyCard.id == card_id, StudyCard.user_id == user_id)
+    if for_update:
+        stmt = stmt.with_for_update()
+    card = (await db.execute(stmt)).scalar_one_or_none()
     if card is None:
         raise HTTPException(status_code=404, detail="Card de estudo não encontrado.")
     return card
@@ -198,7 +202,7 @@ async def review_study_card(
     db: AsyncSession, user: User, card_id: uuid.UUID, quality: int
 ) -> StudyReviewOut:
     """Apply SM-2 scheduling to a card, log the review, and award gamification XP."""
-    card = await get_owned_study_card(db, user.id, card_id)
+    card = await get_owned_study_card(db, user.id, card_id, for_update=True)
     now = datetime.now(UTC)
     sm2 = calculate_next_sm2(
         ease_factor=card.ease_factor,
@@ -229,20 +233,26 @@ async def review_study_card(
     return StudyReviewOut(card=_to_card_out(card), gamification=gamification)
 
 
+async def _ensure_preferences_row(
+    db: AsyncSession, user_id: uuid.UUID, *, for_update: bool = False
+) -> UserStudyPreference:
+    await db.execute(
+        pg_insert(UserStudyPreference)
+        .values(user_id=user_id)
+        .on_conflict_do_nothing(index_elements=["user_id"])
+    )
+    stmt = select(UserStudyPreference).where(UserStudyPreference.user_id == user_id)
+    if for_update:
+        stmt = stmt.with_for_update()
+    return (await db.execute(stmt)).scalar_one()
+
+
 async def get_or_create_study_preferences(
     db: AsyncSession, user_id: uuid.UUID
 ) -> StudyPreferencesOut:
     """Return user study preferences, creating defaults if absent."""
-    pref = (
-        await db.execute(
-            select(UserStudyPreference).where(UserStudyPreference.user_id == user_id)
-        )
-    ).scalar_one_or_none()
-    if pref is None:
-        pref = UserStudyPreference(user_id=user_id)
-        db.add(pref)
-        await db.commit()
-        await db.refresh(pref)
+    pref = await _ensure_preferences_row(db, user_id)
+    await db.commit()
     return StudyPreferencesOut(
         pomodoro_focus_min=pref.pomodoro_focus_min,
         pomodoro_short_break_min=pref.pomodoro_short_break_min,
@@ -256,14 +266,7 @@ async def update_study_preferences(
     db: AsyncSession, user_id: uuid.UUID, payload: StudyPreferencesUpdateRequest
 ) -> StudyPreferencesOut:
     """Update user study preferences."""
-    pref = (
-        await db.execute(
-            select(UserStudyPreference).where(UserStudyPreference.user_id == user_id)
-        )
-    ).scalar_one_or_none()
-    if pref is None:
-        pref = UserStudyPreference(user_id=user_id)
-        db.add(pref)
+    pref = await _ensure_preferences_row(db, user_id, for_update=True)
 
     for field in (
         "pomodoro_focus_min",

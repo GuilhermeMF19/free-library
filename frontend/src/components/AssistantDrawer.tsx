@@ -179,6 +179,23 @@ export function AssistantDrawer({ open, onClose }: AssistantDrawerProps) {
               {msg.content}
             </div>
 
+            {msg.toolResults && msg.toolResults.length > 0 && (
+              <div className="flex max-w-[88%] flex-col gap-1">
+                {msg.toolResults.map((tr, idx) => (
+                  <div
+                    key={`${tr.tool}-${idx}`}
+                    className={`rounded-lg border px-2.5 py-1.5 text-[11px] ${
+                      tr.ok
+                        ? 'border-emerald-500/30 bg-emerald-950/30 text-emerald-200'
+                        : 'border-red-500/30 bg-red-950/30 text-red-200'
+                    }`}
+                  >
+                    <span className="font-mono font-semibold">{tr.tool}</span>: {tr.message}
+                  </div>
+                ))}
+              </div>
+            )}
+
             {msg.citations && msg.citations.length > 0 && (
               <div className="flex max-w-[88%] flex-wrap gap-1.5">
                 {msg.citations.map((cit, idx) => (

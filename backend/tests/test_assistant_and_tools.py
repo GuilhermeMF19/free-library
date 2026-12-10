@@ -301,3 +301,82 @@ async def test_local_gguf_provider_unloads_model_after_idle_timeout() -> None:
     await asyncio.sleep(0.12)
     assert provider.is_loaded is False
     await provider.close()
+
+
+@pytest.mark.asyncio
+async def test_local_gguf_provider_serializes_concurrent_calls_and_unloads_on_error() -> None:
+    """Concurrent calls load the model once under Semaphore(1), and errors still schedule unload."""
+    from app.services.llm import LocalGGUFProvider
+
+    load_calls = 0
+
+    class FlakyLlama:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def create_chat_completion(self, messages, max_tokens=256, temperature=0.3):
+            self.calls += 1
+            if self.calls == 2:
+                raise RuntimeError("Context overflow")
+            return {"choices": [{"message": {"content": "OK"}}]}
+
+    def fake_loader(path: str) -> FlakyLlama:
+        nonlocal load_calls
+        load_calls += 1
+        return FlakyLlama()
+
+    provider = LocalGGUFProvider(
+        model_path="/tmp/fake-model.gguf",
+        idle_unload_seconds=0.05,
+        loader=fake_loader,
+    )
+
+    res1, res2 = await asyncio.gather(
+        provider.generate([{"role": "user", "content": "1"}]),
+        provider.generate([{"role": "user", "content": "2"}]),
+        return_exceptions=True,
+    )
+    assert res1 == "OK"
+    assert isinstance(res2, RuntimeError)
+    assert load_calls == 1
+    assert provider.is_loaded is True
+
+    await asyncio.sleep(0.12)
+    assert provider.is_loaded is False
+    await provider.close()
+
+
+@pytest.mark.asyncio
+async def test_chat_404_book_does_not_consume_daily_ai_quota(
+    db_session: AsyncSession,
+) -> None:
+    """Invalid book_id (404) must not decrement the user's daily AI message quota."""
+    from app.models import UserStudyPreference
+    from app.services.llm import MockLLMProvider
+
+    async def override_get_db():
+        yield db_session
+
+    app.dependency_overrides[get_db] = override_get_db
+    app.state.llm_provider = MockLLMProvider(fixed_reply="OK")
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            token, user_id, _ = await _register_and_get_shelf(
+                client, db_session, f"quota-{uuid.uuid4().hex[:8]}@example.com"
+            )
+            res = await client.post(
+                "/api/assistant/chat",
+                json={"message": "Oi", "book_id": str(uuid.uuid4())},
+                headers={"Authorization": f"Bearer {token}"},
+            )
+            assert res.status_code == 404
+
+            pref = (
+                await db_session.execute(
+                    select(UserStudyPreference).where(UserStudyPreference.user_id == user_id)
+                )
+            ).scalar_one_or_none()
+            assert pref is None or pref.ai_messages_today == 0
+    finally:
+        app.state.llm_provider = None
+        app.dependency_overrides.clear()

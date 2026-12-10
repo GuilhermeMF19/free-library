@@ -71,10 +71,8 @@ describe('Bloco 3: Second Brain, Pomodoro, StudyPage & AssistantDrawer', () => {
         total_xp: 25,
         level: 1,
         leveled_up: false,
-        elo: { key: 'iron', label: 'Ferro', min_level: 1, max_level: 2, color: '#a1a1aa' },
-        elo_changed: false,
-        current_streak_days: 1,
-        newly_unlocked: [],
+        new_elo: { key: 'iron', label: 'Ferro', min_level: 1, max_level: 2, color: '#a1a1aa' },
+        unlocked_achievements: [],
       },
     });
 
@@ -147,10 +145,8 @@ describe('Bloco 3: Second Brain, Pomodoro, StudyPage & AssistantDrawer', () => {
         total_xp: 15,
         level: 1,
         leveled_up: false,
-        elo: { key: 'iron', label: 'Ferro', min_level: 1, max_level: 2, color: '#a1a1aa' },
-        elo_changed: false,
-        current_streak_days: 1,
-        newly_unlocked: [],
+        new_elo: { key: 'iron', label: 'Ferro', min_level: 1, max_level: 2, color: '#a1a1aa' },
+        unlocked_achievements: [],
       },
     });
 

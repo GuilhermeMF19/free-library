@@ -4,6 +4,7 @@ import uuid
 
 from fastapi import HTTPException
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Book, Library, User, UserStudyPreference
@@ -39,24 +40,23 @@ _SYSTEM_PROMPT = (
 )
 
 
-async def _check_and_increment_daily_ai_quota(
+async def _ensure_daily_ai_quota_available(
     db: AsyncSession, user: User
 ) -> None:
     limits = get_plan_limits(user.plan_tier)
     today = datetime.now(UTC).date()
+    await db.execute(
+        pg_insert(UserStudyPreference)
+        .values(user_id=user.id, ai_messages_today=0, ai_messages_date=today)
+        .on_conflict_do_nothing(index_elements=["user_id"])
+    )
     pref = (
         await db.execute(
             select(UserStudyPreference)
             .where(UserStudyPreference.user_id == user.id)
             .with_for_update()
         )
-    ).scalar_one_or_none()
-    if pref is None:
-        pref = UserStudyPreference(
-            user_id=user.id, ai_messages_today=0, ai_messages_date=today
-        )
-        db.add(pref)
-        await db.flush()
+    ).scalar_one()
 
     if pref.ai_messages_date != today:
         pref.ai_messages_today = 0
@@ -69,6 +69,19 @@ async def _check_and_increment_daily_ai_quota(
             current_plan=user.plan_tier,
         )
 
+
+async def _increment_daily_ai_quota(db: AsyncSession, user: User) -> None:
+    today = datetime.now(UTC).date()
+    pref = (
+        await db.execute(
+            select(UserStudyPreference)
+            .where(UserStudyPreference.user_id == user.id)
+            .with_for_update()
+        )
+    ).scalar_one()
+    if pref.ai_messages_date != today:
+        pref.ai_messages_today = 0
+        pref.ai_messages_date = today
     pref.ai_messages_today += 1
     await db.commit()
 
@@ -87,8 +100,6 @@ async def run_assistant_chat(
     if library is None:
         raise HTTPException(status_code=404, detail="Biblioteca não encontrada.")
 
-    await _check_and_increment_daily_ai_quota(db, user)
-
     book_context_snippet = ""
     if payload.book_id is not None:
         book = (
@@ -102,8 +113,10 @@ async def run_assistant_chat(
             raise HTTPException(status_code=404, detail="Livro não encontrado.")
         book_context_snippet = (
             f"\n[Livro aberto: {book.title} (id={book.id})]\n"
-            f"{book.content_md[:1200]}\n"
+            f"{book.content_md[:900]}\n"
         )
+
+    await _ensure_daily_ai_quota_available(db, user)
 
     hits = await hybrid_search(
         db, library.id, payload.message, embedding_provider, limit=3
@@ -122,17 +135,18 @@ async def run_assistant_chat(
     rag_blocks = [
         f"- [{h.title}] {h.heading_context or ''}: {h.highlight}" for h in hits
     ]
-    rag_text = "\n".join(rag_blocks)[:2400]
+    rag_text = "\n".join(rag_blocks)[:1500]
 
     messages: list[dict[str, str]] = [{"role": "system", "content": _SYSTEM_PROMPT}]
-    for item in payload.history[-6:]:
-        messages.append({"role": item.role, "content": item.content})
+    for item in payload.history[-4:]:
+        messages.append({"role": item.role, "content": item.content[:400]})
 
-    user_content = payload.message
+    user_message = payload.message[:1000]
+    user_content = user_message
     if rag_text or book_context_snippet:
         user_content = (
             f"Contexto da biblioteca:\n{rag_text}{book_context_snippet}\n\n"
-            f"Pergunta do usuário: {payload.message}"
+            f"Pergunta do usuário: {user_message}"
         )
     messages.append({"role": "user", "content": user_content})
 
@@ -143,9 +157,23 @@ async def run_assistant_chat(
             "Modelo GGUF local não encontrado no servidor. "
             "Configure LLM_MODEL_PATH ou LLM_PROVIDER=openai_compatible para habilitar respostas por IA."
         )
+        return AssistantChatResponse(
+            reply=raw_reply,
+            citations=citations,
+            tool_results=[],
+            client_action=None,
+        )
     except Exception:
         logger.exception("LLM generation failed")
         raw_reply = "Não foi possível gerar uma resposta da IA no momento."
+        return AssistantChatResponse(
+            reply=raw_reply,
+            citations=citations,
+            tool_results=[],
+            client_action=None,
+        )
+
+    await _increment_daily_ai_quota(db, user)
 
     tool_call = extract_tool_call(raw_reply)
     if tool_call is not None:
@@ -153,6 +181,17 @@ async def run_assistant_chat(
         tool_result, client_action, friendly_reply = await execute_tool_call(
             db, user, library.id, embedding_provider, tool_name, args
         )
+        if tool_name == "search_library" and tool_result.ok and not citations:
+            for hit_data in tool_result.data.get("hits", []):
+                citations.append(
+                    CitationOut(
+                        book_id=uuid.UUID(hit_data["book_id"]),
+                        title=hit_data["title"],
+                        heading_context=hit_data.get("heading_context"),
+                        highlight=hit_data["highlight"],
+                        score=float(hit_data["score"]),
+                    )
+                )
         return AssistantChatResponse(
             reply=friendly_reply,
             citations=citations,

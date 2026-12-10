@@ -182,12 +182,27 @@ async def execute_tool_call(
                 db, library_id, args.query, embedding_provider, limit=3
             )
             summary = f"Encontrei {len(hits)} trecho(s) relevante(s) na sua biblioteca."
+            if hits:
+                top_titles = ", ".join(h.title for h in hits[:3])
+                summary = f"{summary} Principais livros: {top_titles}."
             return (
                 ToolResultOut(
                     tool=tool_name,
                     ok=True,
                     message=summary,
-                    data={"count": len(hits)},
+                    data={
+                        "count": len(hits),
+                        "hits": [
+                            {
+                                "book_id": str(h.book_id),
+                                "title": h.title,
+                                "heading_context": h.heading_context,
+                                "highlight": h.highlight,
+                                "score": h.score,
+                            }
+                            for h in hits
+                        ],
+                    },
                 ),
                 None,
                 summary,
@@ -230,13 +245,19 @@ async def execute_tool_call(
                 return ToolResultOut(tool=tool_name, ok=False, message=err), None, err
             card.next_review_at = datetime.now(UTC) + timedelta(days=args.days_from_now)
             await db.commit()
+            ics_url = f"/api/study/cards/{card.id}/calendar.ics"
             msg = f"Revisão agendada para daqui a {args.days_from_now} dia(s)."
             return (
                 ToolResultOut(
                     tool=tool_name,
                     ok=True,
                     message=msg,
-                    data={"card_id": str(card.id), "days_from_now": args.days_from_now},
+                    data={
+                        "card_id": str(card.id),
+                        "days_from_now": args.days_from_now,
+                        "next_review_at": card.next_review_at.isoformat(),
+                        "ics_url": ics_url,
+                    },
                 ),
                 None,
                 msg,

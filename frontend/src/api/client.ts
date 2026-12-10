@@ -545,7 +545,7 @@ class ApiClient {
     );
   }
 
-  async downloadCardIcs(cardId: string): Promise<Blob> {
+  async downloadCardIcs(cardId: string, _retried = false): Promise<Blob> {
     const token = this.getAccessToken();
     const res = await fetch(
       `/api/study/cards/${encodeURIComponent(cardId)}/calendar.ics`,
@@ -553,6 +553,10 @@ class ApiClient {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       },
     );
+    if (res.status === 401 && !_retried && this.getRefreshToken()) {
+      await this.refreshTokensLocked();
+      return this.downloadCardIcs(cardId, true);
+    }
     if (!res.ok) {
       throw new Error('Falha ao baixar arquivo .ics');
     }

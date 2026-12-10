@@ -278,10 +278,8 @@ export interface GamificationEventResult {
   total_xp: number;
   level: number;
   leveled_up: boolean;
-  elo: EloOut;
-  elo_changed: boolean;
-  current_streak_days: number;
-  newly_unlocked: AchievementDTO[];
+  new_elo: EloOut | null;
+  unlocked_achievements: AchievementDTO[];
 }
 
 export interface PomodoroSessionDTO {

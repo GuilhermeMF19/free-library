@@ -23,14 +23,19 @@ def _send_smtp_email(settings: Settings, to_email: str, subject: str, body: str)
     msg["To"] = to_email
     msg.set_content(body)
 
-    with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=15) as server:
+    smtp_cls = smtplib.SMTP_SSL if settings.smtp_port == 465 else smtplib.SMTP
+    with smtp_cls(settings.smtp_host, settings.smtp_port, timeout=15) as server:
         server.ehlo()
-        if settings.smtp_port in (587, 25):
-            try:
+        if settings.smtp_port != 465:
+            if settings.smtp_user and settings.smtp_password:
                 server.starttls()
                 server.ehlo()
-            except smtplib.SMTPException:
-                pass
+            elif settings.smtp_port in (587, 25):
+                try:
+                    server.starttls()
+                    server.ehlo()
+                except smtplib.SMTPException:
+                    pass
         if settings.smtp_user and settings.smtp_password:
             server.login(settings.smtp_user, settings.smtp_password)
         server.send_message(msg)
@@ -95,7 +100,10 @@ class ReminderScheduler:
             )
             rows = (await db.execute(stmt)).all()
             for pref, user in rows:
-                if pref.last_reminder_sent_at and pref.last_reminder_sent_at.date() == today:
+                if (
+                    pref.last_reminder_sent_at
+                    and pref.last_reminder_sent_at.astimezone(UTC).date() == today
+                ):
                     continue
 
                 due_count = int(
@@ -123,11 +131,10 @@ class ReminderScheduler:
                         _send_smtp_email, self.settings, user.email, subject, body
                     )
                     pref.last_reminder_sent_at = now
+                    await db.commit()
                     sent_count += 1
                 except Exception:
+                    await db.rollback()
                     logger.warning("Failed to send study reminder to user %s", user.id)
-
-            if sent_count > 0:
-                await db.commit()
 
         return sent_count

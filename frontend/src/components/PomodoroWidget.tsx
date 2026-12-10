@@ -115,7 +115,7 @@ export function PomodoroWidget() {
   return (
     <div
       data-testid="pomodoro-widget"
-      className="no-print fixed bottom-4 left-4 z-30 flex flex-col items-start gap-2"
+      className="no-print fixed bottom-20 left-4 z-50 flex flex-col items-start gap-2"
     >
       {completedBanner && (
         <div className="flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-zinc-950/95 px-3 py-2 text-xs text-emerald-300 shadow-xl backdrop-blur-md">

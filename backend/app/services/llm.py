@@ -118,14 +118,17 @@ class LocalGGUFProvider:
             if self._model is None:
                 self._model = await asyncio.to_thread(self._loader, self.model_path)
 
-            result = await asyncio.to_thread(
-                self._model.create_chat_completion,
-                messages=messages,
-                max_tokens=max_tokens,
-                temperature=temperature,
-            )
-            self._schedule_idle_unload()
-            return str(result["choices"][0]["message"]["content"]).strip()
+            try:
+                result = await asyncio.to_thread(
+                    self._model.create_chat_completion,
+                    messages=messages,
+                    max_tokens=max_tokens,
+                    temperature=temperature,
+                )
+                return str(result["choices"][0]["message"]["content"]).strip()
+            finally:
+                if self._model is not None:
+                    self._schedule_idle_unload()
 
     async def close(self) -> None:
         if self._unload_task is not None:
