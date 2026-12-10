@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from app.modules.library.exceptions import SlugAlreadyTakenError
 from app.modules.profile.usecases import ProfileMediaError
 from app.plans import PlanLimitExceededError
+from app.routers.assistant import router as assistant_router
 from app.routers.auth import router as auth_router
 from app.routers.books import router as books_router
 from app.routers.demo import router as demo_router
@@ -18,6 +19,7 @@ from app.routers.shared import router as shared_router
 from app.routers.study import router as study_router
 from app.services.embeddings import get_embedding_provider
 from app.services.indexer import BookIndexer
+from app.services.llm import get_llm_provider
 from app.services.reminders import ReminderScheduler
 
 logger = logging.getLogger(__name__)
@@ -31,6 +33,8 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     reminder_scheduler = ReminderScheduler()
     application.state.embedding_provider = provider
     application.state.enqueue_book_indexing = indexer.enqueue
+    if getattr(application.state, "llm_provider", None) is None:
+        application.state.llm_provider = get_llm_provider()
     indexer.start()
     reminder_scheduler.start()
     try:
@@ -42,6 +46,10 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     finally:
         await reminder_scheduler.stop()
         await indexer.stop()
+        llm_provider = getattr(application.state, "llm_provider", None)
+        if llm_provider is not None:
+            await llm_provider.close()
+        application.state.llm_provider = None
         application.state.enqueue_book_indexing = None
         application.state.embedding_provider = None
 
@@ -49,6 +57,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title="Biblioteca Digital 3D API", version="0.1.0", lifespan=lifespan)
 app.state.enqueue_book_indexing = None
 app.state.embedding_provider = None
+app.state.llm_provider = None
 app.include_router(auth_router)
 app.include_router(library_router)
 app.include_router(books_router)
@@ -57,6 +66,7 @@ app.include_router(demo_router)
 app.include_router(shared_router)
 app.include_router(profile_router)
 app.include_router(study_router)
+app.include_router(assistant_router)
 
 
 @app.exception_handler(PlanLimitExceededError)
