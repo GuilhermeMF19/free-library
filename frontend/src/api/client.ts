@@ -1,4 +1,5 @@
 import type {
+  AssistantChatResponseDTO,
   BookCreatePayload,
   BookDetailDTO,
   BookSummaryDTO,
@@ -10,6 +11,8 @@ import type {
   LoginPayload,
   PlanLimitError,
   PlanTier,
+  PomodoroSessionDTO,
+  PomodoroSummaryDTO,
   ProfileResponse,
   ProfileUpdatePayload,
   RegisterPayload,
@@ -17,6 +20,9 @@ import type {
   SearchResponseDTO,
   ShelfDTO,
   ShelfNotEmptyError,
+  StudyCardDTO,
+  StudyPreferencesDTO,
+  StudyReviewResponseDTO,
   TokenResponse,
   UserProfile,
 } from '../types/api';
@@ -479,6 +485,122 @@ class ApiClient {
     return this.request<ProfileResponse>('/api/profile/avatar', {
       method: 'DELETE',
     });
+  }
+
+  // Second Brain: Study, Pomodoro & Spaced Repetition
+  async completePomodoro(payload: {
+    duration_minutes: number;
+    book_id?: string | null;
+    notes?: string | null;
+  }): Promise<PomodoroSessionDTO> {
+    return this.request<PomodoroSessionDTO>('/api/study/pomodoro', {
+      method: 'POST',
+      body: payload,
+    });
+  }
+
+  async getPomodoroSummary(): Promise<PomodoroSummaryDTO> {
+    return this.request<PomodoroSummaryDTO>('/api/study/pomodoro/summary', {
+      method: 'GET',
+    });
+  }
+
+  async getStudyCards(): Promise<StudyCardDTO[]> {
+    return this.request<StudyCardDTO[]>('/api/study/cards', { method: 'GET' });
+  }
+
+  async getDueStudyCards(): Promise<StudyCardDTO[]> {
+    return this.request<StudyCardDTO[]>('/api/study/cards/due', { method: 'GET' });
+  }
+
+  async createStudyCard(payload: {
+    book_id?: string | null;
+    heading_context?: string | null;
+    prompt: string;
+    answer: string;
+    card_type?: 'flashcard' | 'open_question';
+  }): Promise<StudyCardDTO> {
+    return this.request<StudyCardDTO>('/api/study/cards', {
+      method: 'POST',
+      body: payload,
+    });
+  }
+
+  async deleteStudyCard(cardId: string): Promise<void> {
+    return this.request<void>(`/api/study/cards/${encodeURIComponent(cardId)}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async reviewStudyCard(
+    cardId: string,
+    quality: number,
+  ): Promise<StudyReviewResponseDTO> {
+    return this.request<StudyReviewResponseDTO>(
+      `/api/study/cards/${encodeURIComponent(cardId)}/review`,
+      {
+        method: 'POST',
+        body: { quality },
+      },
+    );
+  }
+
+  async downloadCardIcs(cardId: string, _retried = false): Promise<Blob> {
+    const token = this.getAccessToken();
+    const res = await fetch(
+      `/api/study/cards/${encodeURIComponent(cardId)}/calendar.ics`,
+      {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      },
+    );
+    if (res.status === 401 && !_retried && this.getRefreshToken()) {
+      await this.refreshTokensLocked();
+      return this.downloadCardIcs(cardId, true);
+    }
+    if (!res.ok) {
+      throw new Error('Falha ao baixar arquivo .ics');
+    }
+    return res.blob();
+  }
+
+  async getStudyPreferences(): Promise<StudyPreferencesDTO> {
+    return this.request<StudyPreferencesDTO>('/api/study/preferences', {
+      method: 'GET',
+    });
+  }
+
+  async updateStudyPreferences(
+    payload: Partial<StudyPreferencesDTO>,
+  ): Promise<StudyPreferencesDTO> {
+    return this.request<StudyPreferencesDTO>('/api/study/preferences', {
+      method: 'PATCH',
+      body: payload,
+    });
+  }
+
+  // Free AI Assistant
+  async assistantChat(payload: {
+    message: string;
+    book_id?: string | null;
+    history?: { role: 'user' | 'assistant'; content: string }[];
+  }): Promise<AssistantChatResponseDTO> {
+    return this.request<AssistantChatResponseDTO>('/api/assistant/chat', {
+      method: 'POST',
+      body: payload,
+    });
+  }
+
+  async generateBookCards(
+    bookId: string,
+    count = 3,
+  ): Promise<{ cards: StudyCardDTO[] }> {
+    return this.request<{ cards: StudyCardDTO[] }>(
+      `/api/assistant/books/${encodeURIComponent(bookId)}/generate-cards`,
+      {
+        method: 'POST',
+        body: { count },
+      },
+    );
   }
 }
 

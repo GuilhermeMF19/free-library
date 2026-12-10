@@ -5,6 +5,7 @@ import {
   isPlanLimitError,
   isShelfNotEmptyError,
 } from '../api/client';
+import { useStudyStore } from './useStudyStore';
 import type {
   AchievementDTO,
   BookCreatePayload,
@@ -348,6 +349,7 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
 
     loadDemoLibrary: async () => {
       apiClient.clearTokens();
+      useStudyStore.getState().resetStore();
       set({ loading: true, error: null });
       try {
         const [catalog, demoLibrary] = await Promise.all([
@@ -376,6 +378,7 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
     },
 
     login: async (email, password) => {
+      useStudyStore.getState().resetStore();
       set({ loading: true, error: null });
       try {
         const tokenRes = await apiClient.login({ email, password });
@@ -406,6 +409,7 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
     },
 
     register: async (payload) => {
+      useStudyStore.getState().resetStore();
       set({ loading: true, error: null });
       try {
         const tokenRes = await apiClient.register(payload);

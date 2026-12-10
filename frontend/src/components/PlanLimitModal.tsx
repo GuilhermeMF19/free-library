@@ -8,6 +8,8 @@ const RESOURCE_LABELS: Record<string, { singular: string; plural: string }> = {
   shelves: { singular: 'prateleira', plural: 'prateleiras' },
   furniture_items: { singular: 'móvel decorativo', plural: 'móveis decorativos' },
   themes: { singular: 'tema de ambiente', plural: 'temas de ambiente' },
+  study_cards: { singular: 'card de estudo', plural: 'cards de estudo' },
+  daily_ai_messages: { singular: 'mensagem diária da IA', plural: 'mensagens diárias da IA' },
 };
 
 const PLAN_LABELS: Record<string, string> = {

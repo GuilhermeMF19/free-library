@@ -15,7 +15,11 @@ COPY alembic.ini ./
 COPY alembic ./alembic
 COPY app ./app
 
+ARG INSTALL_LOCAL_LLM=false
 RUN uv pip install --system --no-cache . \
+    && if [ "$INSTALL_LOCAL_LLM" = "true" ]; then \
+        uv pip install --system --no-cache llama-cpp-python --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu; \
+    fi \
     && mkdir -p /app/fastembed_cache
 
 EXPOSE 8000
