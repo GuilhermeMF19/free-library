@@ -34,8 +34,10 @@ services:
       MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-10485760}
       DEMO_PREMIUM_PASSWORD: ${DEMO_PREMIUM_PASSWORD:-BibliotecaDemo2026!}
       FASTEMBED_CACHE_PATH: /app/fastembed_cache
+      UPLOADS_DIR: /app/uploads
     volumes:
       - fastembed_cache:/app/fastembed_cache
+      - uploads_data:/app/uploads
     mem_limit: 1200m
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
@@ -61,3 +63,4 @@ services:
 volumes:
   pgdata:
   fastembed_cache:
+  uploads_data:

@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     embedding_model: str = "intfloat/multilingual-e5-small"
     allow_demo_plan_switch: bool = False
     max_upload_bytes: int = 10_485_760
+    uploads_dir: str = "/app/uploads"
 
     model_config = SettingsConfigDict(
         env_file=".env",
