@@ -15,8 +15,10 @@ from app.routers.library import ShelfNotEmptyError, router as library_router
 from app.routers.profile import router as profile_router
 from app.routers.search import router as search_router
 from app.routers.shared import router as shared_router
+from app.routers.study import router as study_router
 from app.services.embeddings import get_embedding_provider
 from app.services.indexer import BookIndexer
+from app.services.reminders import ReminderScheduler
 
 logger = logging.getLogger(__name__)
 
@@ -26,9 +28,11 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     """Start and stop the sequential background book indexing worker."""
     provider = get_embedding_provider()
     indexer = BookIndexer(provider=provider)
+    reminder_scheduler = ReminderScheduler()
     application.state.embedding_provider = provider
     application.state.enqueue_book_indexing = indexer.enqueue
     indexer.start()
+    reminder_scheduler.start()
     try:
         await indexer.enqueue_pending_books()
     except Exception:
@@ -36,6 +40,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
+        await reminder_scheduler.stop()
         await indexer.stop()
         application.state.enqueue_book_indexing = None
         application.state.embedding_provider = None
@@ -51,6 +56,7 @@ app.include_router(search_router)
 app.include_router(demo_router)
 app.include_router(shared_router)
 app.include_router(profile_router)
+app.include_router(study_router)
 
 
 @app.exception_handler(PlanLimitExceededError)
