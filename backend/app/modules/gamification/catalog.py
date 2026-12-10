@@ -153,9 +153,9 @@ ACHIEVEMENTS_BY_KEY: dict[str, AchievementDefinition] = {
 EVENT_BASE_XP: dict[str, int] = {
     "book_created": 25,
     "book_imported": 35,
-    "customizer": 20,
-    "library_shared": 25,
-    "profile_completed": 20,
+    "customizer": 0,
+    "library_shared": 0,
+    "profile_completed": 0,
     "pomodoro_completed": 30,
     "review_completed": 15,
     "flashcard_created": 10,

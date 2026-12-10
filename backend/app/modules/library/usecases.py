@@ -509,6 +509,7 @@ async def update_library_visibility(
 ) -> LibraryResponse:
     """Update library visibility, normalized public_slug, and share_token."""
     library = await get_user_library_row(db, user.id)
+    previous_visibility = library.visibility
     library.visibility = payload.visibility
 
     if payload.public_slug is not None:
@@ -537,6 +538,6 @@ async def update_library_visibility(
 
     await db.commit()
     await db.refresh(library)
-    if payload.visibility in ("public", "unlisted"):
+    if previous_visibility == "private" and payload.visibility in ("public", "unlisted"):
         await safe_record_gamification_event(db, user.id, "library_shared")
     return await build_library_response(db, library)

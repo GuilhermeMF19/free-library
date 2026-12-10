@@ -38,7 +38,14 @@ export class ApiError extends Error {
     if (payload && typeof payload === 'object') {
       const record = payload as Record<string, unknown>;
       if (typeof record.code === 'string') this.code = record.code;
-      if (typeof record.detail === 'string') this.detail = record.detail;
+      if (typeof record.detail === 'string') {
+        this.detail = record.detail;
+      } else if (Array.isArray(record.detail) && record.detail.length > 0) {
+        const first = record.detail[0] as Record<string, unknown> | undefined;
+        if (first && typeof first.msg === 'string') {
+          this.detail = first.msg;
+        }
+      }
     }
   }
 }

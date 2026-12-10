@@ -98,3 +98,29 @@ async def test_consecutive_days_increment_streak_and_unlock_streak_3(
     summary_after_gap = await get_user_gamification_summary(db_session, user.id)
     assert summary_after_gap.current_streak_days == 1
     assert summary_after_gap.longest_streak_days == 3
+
+
+@pytest.mark.asyncio
+async def test_get_user_gamification_summary_is_readonly_without_stats_row(
+    db_session: AsyncSession,
+) -> None:
+    """Reading summary for a user without UserStats must not insert a row."""
+    from sqlalchemy import select
+    from app.models import UserStats
+
+    user = User(
+        email=f"gamif-ro-{uuid.uuid4().hex[:8]}@example.com",
+        password_hash="hash",
+        name="Read Only",
+    )
+    db_session.add(user)
+    await db_session.flush()
+
+    summary = await get_user_gamification_summary(db_session, user.id)
+    assert summary.level == 1
+    assert summary.xp == 0
+
+    row = (
+        await db_session.execute(select(UserStats).where(UserStats.user_id == user.id))
+    ).scalar_one_or_none()
+    assert row is None

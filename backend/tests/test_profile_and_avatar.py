@@ -224,3 +224,117 @@ async def test_creating_book_increments_xp_and_unlocks_first_book(
         a["key"] == "first_book" and a["unlocked"]
         for a in prof_resp.json()["achievements"]
     )
+
+
+async def test_upload_rejects_decompression_bomb_with_400(client: AsyncClient) -> None:
+    """Tiny PNG claiming huge dimensions (decompression bomb) must return HTTP 400 INVALID_IMAGE."""
+    import struct
+    import zlib
+
+    def _png_chunk(tag: bytes, data: bytes) -> bytes:
+        return (
+            struct.pack("!I", len(data))
+            + tag
+            + data
+            + struct.pack("!I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+        )
+
+    ihdr = struct.pack("!IIBBBBB", 20000, 20000, 8, 2, 0, 0, 0)
+    bomb_png = (
+        b"\x89PNG\r\n\x1a\n"
+        + _png_chunk(b"IHDR", ihdr)
+        + _png_chunk(b"IDAT", zlib.compress(b"\x00"))
+        + _png_chunk(b"IEND", b"")
+    )
+
+    token = await _register_user(client)
+    resp = await client.post(
+        "/api/profile/avatar",
+        headers={"Authorization": f"Bearer {token}"},
+        files={"file": ("bomb.png", bomb_png, "image/png")},
+    )
+    assert resp.status_code == 400
+    assert resp.json()["code"] == "INVALID_IMAGE"
+
+
+async def test_profile_completed_does_not_farm_xp_on_repeated_saves(
+    client: AsyncClient,
+) -> None:
+    """Repeated PATCH /api/profile after profile_ready must not grant extra XP."""
+    token = await _register_user(client)
+    headers = {"Authorization": f"Bearer {token}"}
+
+    await client.post(
+        "/api/profile/avatar",
+        headers=headers,
+        files={"file": ("avatar.png", _make_png_bytes(), "image/png")},
+    )
+    first_patch = await client.patch(
+        "/api/profile",
+        headers=headers,
+        json={"bio": "Bio completa"},
+    )
+    assert first_patch.status_code == 200
+    xp_after_first = first_patch.json()["stats"]["xp"]
+
+    second_patch = await client.patch(
+        "/api/profile",
+        headers=headers,
+        json={"name": "Outro Nome"},
+    )
+    assert second_patch.status_code == 200
+    assert second_patch.json()["stats"]["xp"] == xp_after_first
+
+
+async def test_delete_avatar_succeeds_even_if_file_missing_on_disk(
+    client: AsyncClient, tmp_path: Path
+) -> None:
+    """DELETE /api/profile/avatar must succeed even if the physical file was already deleted."""
+    token = await _register_user(client)
+    headers = {"Authorization": f"Bearer {token}"}
+
+    upload_resp = await client.post(
+        "/api/profile/avatar",
+        headers=headers,
+        files={"file": ("avatar.png", _make_png_bytes(), "image/png")},
+    )
+    filename = upload_resp.json()["avatar_url"].rsplit("/", 1)[-1]
+    (tmp_path / "avatars" / filename).unlink()
+
+    del_resp = await client.delete("/api/profile/avatar", headers=headers)
+    assert del_resp.status_code == 200
+    assert del_resp.json()["avatar_url"] is None
+
+
+async def test_login_returns_persisted_level_and_elo(
+    client: AsyncClient, db_session_isolated: AsyncSession
+) -> None:
+    """POST /api/auth/login must return the user's real level and Elo from UserStats."""
+    from sqlalchemy import select
+    from app.models import User, UserStats
+
+    email = f"login-elo-{uuid.uuid4().hex[:8]}@example.com"
+    reg_resp = await client.post(
+        "/api/auth/register",
+        json={
+            "email": email,
+            "password": "strong-password-123",
+            "name": "Bronze Reader",
+        },
+    )
+    assert reg_resp.status_code == 201
+
+    user = (
+        await db_session_isolated.execute(select(User).where(User.email == email))
+    ).scalar_one()
+    db_session_isolated.add(UserStats(user_id=user.id, xp=1600, level=5))
+    await db_session_isolated.flush()
+
+    login_resp = await client.post(
+        "/api/auth/login",
+        json={"email": email, "password": "strong-password-123"},
+    )
+    assert login_resp.status_code == 200
+    user_data = login_resp.json()["user"]
+    assert user_data["level"] == 5
+    assert user_data["elo"]["key"] == "bronze"

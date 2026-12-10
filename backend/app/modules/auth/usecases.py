@@ -1,4 +1,5 @@
 import asyncio
+import uuid
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
@@ -13,7 +14,7 @@ from app.auth import (
     verify_password,
 )
 from app.config import Settings
-from app.models import Library, RoomItem, Shelf, User
+from app.models import Library, RoomItem, Shelf, User, UserStats
 from app.modules.auth.exceptions import (
     DemoPlanSwitchDisabledError,
     EmailAlreadyRegisteredError,
@@ -31,13 +32,20 @@ from app.modules.auth.schemas import (
 DEFAULT_SHELF_NAMES = ("Estudos Gerais", "Tecnologia", "Referências", "Anotações")
 
 
-def build_token_response(user: User) -> TokenResponse:
+def build_token_response(user: User, *, level: int = 1) -> TokenResponse:
     """Issue fresh access and refresh tokens for a user."""
     return TokenResponse(
         access_token=create_access_token(user.id),
         refresh_token=create_refresh_token(user.id),
-        user=UserResponse.from_user(user),
+        user=UserResponse.from_user(user, level=level),
     )
+
+
+async def _get_user_level(db: AsyncSession, user_id: uuid.UUID) -> int:
+    res = await db.execute(
+        select(UserStats.level).where(UserStats.user_id == user_id)
+    )
+    return res.scalar_one_or_none() or 1
 
 
 async def register_user(db: AsyncSession, payload: RegisterRequest) -> TokenResponse:
@@ -114,7 +122,7 @@ async def login_user(db: AsyncSession, payload: LoginRequest) -> TokenResponse:
     if not is_valid:
         raise InvalidCredentialsError()
 
-    return build_token_response(user)
+    return build_token_response(user, level=await _get_user_level(db, user.id))
 
 
 async def refresh_user_tokens(
@@ -131,7 +139,7 @@ async def refresh_user_tokens(
             detail="User not found",
         )
 
-    return build_token_response(user)
+    return build_token_response(user, level=await _get_user_level(db, user.id))
 
 
 async def switch_demo_plan(
@@ -147,4 +155,6 @@ async def switch_demo_plan(
     current_user.plan_tier = payload.plan_tier
     await db.commit()
     await db.refresh(current_user)
-    return UserResponse.from_user(current_user)
+    return UserResponse.from_user(
+        current_user, level=await _get_user_level(db, current_user.id)
+    )

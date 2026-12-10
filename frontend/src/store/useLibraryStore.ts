@@ -6,6 +6,7 @@ import {
   isShelfNotEmptyError,
 } from '../api/client';
 import type {
+  AchievementDTO,
   BookCreatePayload,
   BookDetailDTO,
   BookSummaryDTO,
@@ -44,10 +45,14 @@ export interface LibraryStoreState {
   zoomMultiplier: number;
   planLimitModal: PlanLimitError | null;
   authModalOpen: boolean;
+  achievementQueue: AchievementDTO[];
+  knownUnlockedKeys: string[] | null;
   loading: boolean;
   error: string | null;
 
   initialize: () => Promise<void>;
+  syncGamification: (seedOnly?: boolean) => Promise<void>;
+  dismissAchievement: (key: string) => void;
   loadDemoLibrary: () => Promise<void>;
   loadSharedLibrary: (kind: 'slug' | 'token', key: string) => Promise<void>;
   updateVisibility: (
@@ -114,6 +119,8 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
     zoomMultiplier: 1,
     planLimitModal: null,
     authModalOpen: false,
+    achievementQueue: [],
+    knownUnlockedKeys: null,
     loading: false,
     error: null,
 
@@ -223,6 +230,9 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
       if (get().mode !== 'authenticated') return null;
       const updated = await apiClient.updateLibraryVisibility(payload);
       set({ library: updated, error: null });
+      if (get().knownUnlockedKeys !== null) {
+        void get().syncGamification(false);
+      }
       return updated;
     },
 
@@ -457,6 +467,9 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
       try {
         const updated = await apiClient.updateLibraryTheme(payload);
         set({ library: updated, error: null });
+        if (get().knownUnlockedKeys !== null) {
+          void get().syncGamification(false);
+        }
       } catch (err) {
         if (isPlanLimitError(err)) {
           set({ planLimitModal: err.payload });
@@ -672,6 +685,50 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
       set({ zoomMultiplier: Math.min(3.5, Math.max(0.85, zoom)) }),
 
     setAuthModalOpen: (open) => set({ authModalOpen: open }),
+
+    dismissAchievement: (key) =>
+      set((state) => ({
+        achievementQueue: state.achievementQueue.filter((a) => a.key !== key),
+      })),
+
+    syncGamification: async (seedOnly = false) => {
+      if (get().mode !== 'authenticated') return;
+      try {
+        const profile = await apiClient.getProfile();
+        const unlocked = profile.achievements.filter((a) => a.unlocked);
+        const unlockedKeys = unlocked.map((a) => a.key);
+        const prevKeys = get().knownUnlockedKeys;
+        const newlyUnlocked =
+          !seedOnly && prevKeys !== null
+            ? unlocked.filter((a) => !prevKeys.includes(a.key))
+            : [];
+
+        const currentUser = get().user;
+        set((state) => ({
+          knownUnlockedKeys: unlockedKeys,
+          achievementQueue:
+            newlyUnlocked.length > 0
+              ? [
+                  ...state.achievementQueue,
+                  ...newlyUnlocked.filter(
+                    (n) => !state.achievementQueue.some((q) => q.key === n.key),
+                  ),
+                ]
+              : state.achievementQueue,
+          user: currentUser
+            ? {
+                ...currentUser,
+                name: profile.name,
+                avatar_url: profile.avatar_url,
+                level: profile.stats.level,
+                elo: profile.stats.elo,
+              }
+            : currentUser,
+        }));
+      } catch {
+        // Gamification sync must never disrupt main library flows
+      }
+    },
 
     clearPlanLimitModal: () => set({ planLimitModal: null }),
 

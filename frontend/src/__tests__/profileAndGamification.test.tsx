@@ -205,4 +205,42 @@ describe('ProfilePage', () => {
     });
     expect(uploadSpy).not.toHaveBeenCalled();
   });
+
+  it('rejects whitespace-only name without calling updateProfile', async () => {
+    vi.spyOn(apiClient, 'getProfile').mockResolvedValue(mockProfile);
+    const updateSpy = vi.spyOn(apiClient, 'updateProfile');
+
+    render(
+      <MemoryRouter>
+        <ProfilePage />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue('Guilherme')).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByLabelText(/Nome/i), {
+      target: { value: '   ' },
+    });
+    fireEvent.submit(screen.getByRole('button', { name: /Salvar perfil/i }).closest('form')!);
+
+    await waitFor(() => {
+      expect(screen.getByText(/não pode ficar em branco/i)).toBeInTheDocument();
+    });
+    expect(updateSpy).not.toHaveBeenCalled();
+  });
+
+  it('shows loading state instead of login prompt while store is initializing', () => {
+    useLibraryStore.setState({ mode: 'demo', loading: true, user: null });
+
+    render(
+      <MemoryRouter>
+        <ProfilePage />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText(/Carregando perfil/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Entre na sua conta/i)).not.toBeInTheDocument();
+  });
 });

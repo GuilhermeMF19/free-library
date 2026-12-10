@@ -19,6 +19,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { apiClient, isPlanLimitError } from './api/client';
+import { AchievementToast } from './components/AchievementToast';
 import { AuthModal } from './components/AuthModal';
 import { BookOverlay } from './components/BookOverlay';
 import { CustomSelect } from './components/CustomSelect';
@@ -54,6 +55,9 @@ export function App() {
   const setCameraFocus = useLibraryStore((s) => s.setCameraFocus);
   const setAuthModalOpen = useLibraryStore((s) => s.setAuthModalOpen);
   const clearError = useLibraryStore((s) => s.clearError);
+  const achievementQueue = useLibraryStore((s) => s.achievementQueue);
+  const dismissAchievement = useLibraryStore((s) => s.dismissAchievement);
+  const syncGamification = useLibraryStore((s) => s.syncGamification);
 
   const [customizerOpen, setCustomizerOpen] = useState(false);
   const [shelfDrawerOpen, setShelfDrawerOpen] = useState(false);
@@ -86,6 +90,12 @@ export function App() {
       void initialize();
     }
   }, [sharedSlug, sharedToken, initialize, loadSharedLibrary]);
+
+  useEffect(() => {
+    if (mode === 'authenticated') {
+      void syncGamification(true);
+    }
+  }, [mode, syncGamification]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -148,6 +158,7 @@ export function App() {
       setLibrary(refreshed);
       setActiveBook(created);
       setNewBookModalOpen(false);
+      void syncGamification(false);
     } catch (err) {
       if (isPlanLimitError(err)) {
         useLibraryStore.setState({ planLimitModal: err.payload });
@@ -160,8 +171,22 @@ export function App() {
     }
   };
 
+  const activeToast = achievementQueue[0] ?? null;
+
   if (profileMatch) {
-    return <ProfilePage />;
+    return (
+      <>
+        <ProfilePage />
+        {activeToast && (
+          <div className="pointer-events-none fixed right-4 top-4 z-50">
+            <AchievementToast
+              achievement={activeToast}
+              onDismiss={() => dismissAchievement(activeToast.key)}
+            />
+          </div>
+        )}
+      </>
+    );
   }
 
   return (
@@ -608,6 +633,14 @@ export function App() {
       <ImportBookModal open={importModalOpen} onClose={() => setImportModalOpen(false)} />
       <AuthModal />
       <PlanLimitModal />
+      {activeToast && (
+        <div className="pointer-events-none fixed right-4 top-4 z-50">
+          <AchievementToast
+            achievement={activeToast}
+            onDismiss={() => dismissAchievement(activeToast.key)}
+          />
+        </div>
+      )}
     </div>
   );
 }

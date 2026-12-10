@@ -22,9 +22,11 @@ const ALLOWED_AVATAR_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 export function ProfilePage() {
   const navigate = useNavigate();
   const mode = useLibraryStore((s) => s.mode);
+  const storeLoading = useLibraryStore((s) => s.loading);
   const user = useLibraryStore((s) => s.user);
   const setUser = useLibraryStore((s) => s.setUser);
   const setAuthModalOpen = useLibraryStore((s) => s.setAuthModalOpen);
+  const syncGamification = useLibraryStore((s) => s.syncGamification);
 
   const [profile, setProfile] = useState<ProfileResponse | null>(null);
   const [name, setName] = useState('');
@@ -76,18 +78,24 @@ export function ProfilePage() {
 
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
+    const trimmedName = name.trim();
+    if (!trimmedName) {
+      setError('O nome não pode ficar em branco.');
+      return;
+    }
     setSaving(true);
     setError(null);
     setNotice(null);
     try {
       const updated = await apiClient.updateProfile({
-        name: name.trim(),
+        name: trimmedName,
         bio: bio.trim() || null,
       });
       setProfile(updated);
       setName(updated.name);
       setBio(updated.bio ?? '');
       syncStoreUser(updated);
+      void syncGamification(false);
       setNotice('Perfil atualizado com sucesso.');
     } catch (err) {
       setError(
@@ -122,6 +130,7 @@ export function ProfilePage() {
       const updated = await apiClient.uploadAvatar(file);
       setProfile(updated);
       syncStoreUser(updated);
+      void syncGamification(false);
       setNotice('Foto de perfil atualizada.');
     } catch (err) {
       setError(
@@ -153,6 +162,14 @@ export function ProfilePage() {
       setUploading(false);
     }
   };
+
+  if (mode !== 'authenticated' && storeLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-zinc-950 text-zinc-400">
+        <p className="text-sm">Carregando perfil...</p>
+      </div>
+    );
+  }
 
   if (mode !== 'authenticated') {
     return (

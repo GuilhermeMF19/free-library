@@ -4,6 +4,7 @@ import uuid
 from datetime import date, timedelta
 
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import UserAchievement, UserStats
@@ -52,14 +53,18 @@ def _elo_to_out(tier: EloTierInfo) -> EloOut:
     )
 
 
-async def _get_or_create_stats(db: AsyncSession, user_id: uuid.UUID) -> UserStats:
-    result = await db.execute(select(UserStats).where(UserStats.user_id == user_id))
-    stats = result.scalar_one_or_none()
-    if stats is None:
-        stats = UserStats(user_id=user_id)
-        db.add(stats)
-        await db.flush()
-    return stats
+async def _get_or_create_stats_locked(
+    db: AsyncSession, user_id: uuid.UUID
+) -> UserStats:
+    await db.execute(
+        pg_insert(UserStats)
+        .values(user_id=user_id)
+        .on_conflict_do_nothing(index_elements=["user_id"])
+    )
+    result = await db.execute(
+        select(UserStats).where(UserStats.user_id == user_id).with_for_update()
+    )
+    return result.scalar_one()
 
 
 def _update_streak(stats: UserStats, activity_date: date) -> None:
@@ -118,7 +123,7 @@ async def record_gamification_event(
 ) -> GamificationEventResult:
     """Record a user activity event, update XP/level/elo/streak, and unlock achievements."""
     activity_date = today or date.today()
-    stats = await _get_or_create_stats(db, user_id)
+    stats = await _get_or_create_stats_locked(db, user_id)
 
     previous_level = stats.level
     previous_elo = get_elo_for_level(previous_level)
@@ -145,9 +150,15 @@ async def record_gamification_event(
         if key in existing_by_key:
             continue
         defn = ACHIEVEMENTS_BY_KEY[key]
-        row = UserAchievement(user_id=user_id, achievement_key=key)
-        db.add(row)
-        existing_by_key[key] = row
+        insert_res = await db.execute(
+            pg_insert(UserAchievement)
+            .values(id=uuid.uuid4(), user_id=user_id, achievement_key=key)
+            .on_conflict_do_nothing(
+                constraint="uq_user_achievements_user_id_achievement_key"
+            )
+        )
+        if insert_res.rowcount == 0:
+            continue
         gained_xp += defn.xp_reward
         newly_unlocked.append(
             AchievementOut(
@@ -200,8 +211,21 @@ async def get_user_gamification_summary(
     db: AsyncSession,
     user_id: uuid.UUID,
 ) -> GamificationSummaryOut:
-    """Return full gamification summary including XP, level, Elo, streak, and achievements."""
-    stats = await _get_or_create_stats(db, user_id)
+    """Return full gamification summary without mutating the database."""
+    stats_res = await db.execute(
+        select(UserStats).where(UserStats.user_id == user_id)
+    )
+    stats = stats_res.scalar_one_or_none() or UserStats(
+        user_id=user_id,
+        xp=0,
+        level=1,
+        current_streak_days=0,
+        longest_streak_days=0,
+        last_activity_date=None,
+        total_books_created=0,
+        total_pomodoros_completed=0,
+        total_reviews_completed=0,
+    )
     rows = await db.execute(
         select(UserAchievement).where(UserAchievement.user_id == user_id)
     )

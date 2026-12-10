@@ -13,7 +13,7 @@ from app.config import Settings
 from app.models import User
 from app.modules.gamification.service import (
     get_user_gamification_summary,
-    record_gamification_event,
+    safe_record_gamification_event,
 )
 from app.modules.profile.schemas import (
     ProfileResponse,
@@ -24,6 +24,8 @@ from app.modules.profile.schemas import (
 logger = logging.getLogger(__name__)
 
 MAX_AVATAR_BYTES = 2_097_152  # 2 MB
+MAX_AVATAR_DIMENSION = 10_000
+MAX_AVATAR_PIXELS = 25_000_000
 AVATAR_SIZE = (256, 256)
 ALLOWED_IMAGE_FORMATS = {"JPEG", "PNG", "WEBP"}
 _AVATAR_FILENAME_RE = re.compile(r"^[a-f0-9-]+\.webp$")
@@ -71,6 +73,19 @@ def _process_and_save_avatar(data: bytes, avatars_root: Path) -> str:
                     code="INVALID_IMAGE",
                     detail="Formato inválido. Envie JPEG, PNG ou WebP.",
                 )
+            width, height = img.size
+            if (
+                width <= 0
+                or height <= 0
+                or width > MAX_AVATAR_DIMENSION
+                or height > MAX_AVATAR_DIMENSION
+                or width * height > MAX_AVATAR_PIXELS
+            ):
+                raise ProfileMediaError(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    code="INVALID_IMAGE",
+                    detail="Dimensões de imagem inválidas ou excessivas.",
+                )
             img.load()
             normalized = ImageOps.exif_transpose(img)
             mode = "RGBA" if normalized.mode in ("RGBA", "LA", "P") else "RGB"
@@ -84,7 +99,15 @@ def _process_and_save_avatar(data: bytes, avatars_root: Path) -> str:
             return filename
     except ProfileMediaError:
         raise
-    except (UnidentifiedImageError, OSError, ValueError) as exc:
+    except (
+        UnidentifiedImageError,
+        Image.DecompressionBombError,
+        Image.DecompressionBombWarning,
+        SyntaxError,
+        EOFError,
+        OSError,
+        ValueError,
+    ) as exc:
         raise ProfileMediaError(
             status_code=status.HTTP_400_BAD_REQUEST,
             code="INVALID_IMAGE",
@@ -92,13 +115,9 @@ def _process_and_save_avatar(data: bytes, avatars_root: Path) -> str:
         ) from exc
 
 
-async def _try_record_profile_completed(db: AsyncSession, user: User) -> None:
-    if not (user.bio and user.bio.strip() and user.avatar_url):
-        return
-    try:
-        await record_gamification_event(db, user.id, "profile_completed")
-    except Exception:
-        logger.exception("Failed to record profile_completed gamification event")
+async def _post_commit_profile_completed(db: AsyncSession, user: User) -> None:
+    if user.bio and user.bio.strip() and user.avatar_url:
+        await safe_record_gamification_event(db, user.id, "profile_completed")
 
 
 async def get_profile(db: AsyncSession, user: User) -> ProfileResponse:
@@ -148,9 +167,9 @@ async def update_profile(
         clean_bio = payload.bio.strip() if payload.bio is not None else None
         user.bio = clean_bio or None
 
-    await _try_record_profile_completed(db, user)
     await db.commit()
     await db.refresh(user)
+    await _post_commit_profile_completed(db, user)
     return await get_profile(db, user)
 
 
@@ -173,11 +192,11 @@ async def upload_avatar(
 
     old_avatar_url = user.avatar_url
     user.avatar_url = f"/api/uploads/avatars/{filename}"
-    await _try_record_profile_completed(db, user)
     await db.commit()
     await db.refresh(user)
 
     _remove_avatar_file(old_avatar_url, settings)
+    await _post_commit_profile_completed(db, user)
     return await get_profile(db, user)
 
 
