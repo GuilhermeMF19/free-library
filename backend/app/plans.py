@@ -31,9 +31,15 @@ PLAN_LIMITS: dict[str, PlanLimits] = {
         max_bookcases=4,
         max_shelves=16,
         max_furniture_items=99,
-        max_themes=3,
+        max_themes=5,
         allowed_themes=frozenset(
-            {"nogueira_classica", "estudio_carvalho", "biblioteca_noturna"}
+            {
+                "nogueira_classica",
+                "estudio_carvalho",
+                "biblioteca_noturna",
+                "jardim_botanico",
+                "atelier_minimalista",
+            }
         ),
         max_study_cards=1000,
         max_daily_ai_messages=150,

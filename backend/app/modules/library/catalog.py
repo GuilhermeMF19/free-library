@@ -41,6 +41,32 @@ ROOM_THEMES: dict[str, dict[str, Any]] = {
             "accent": "#d9943a",
         },
     },
+    "jardim_botanico": {
+        "key": "jardim_botanico",
+        "name": "Jardim Botânico",
+        "description": "Paredes verde-sálvia suave, carvalho claro, latão fosco e luz natural.",
+        "plan_tier": "premium",
+        "default_lighting": "daylight",
+        "palette": {
+            "wall": "#cfd8cd",
+            "floor": "#9a7a56",
+            "trim": "#4b5d4e",
+            "accent": "#b59652",
+        },
+    },
+    "atelier_minimalista": {
+        "key": "atelier_minimalista",
+        "name": "Atelier Minimalista",
+        "description": "Estuque pedra claro, madeira freijó, detalhes grafite e luz limpa.",
+        "plan_tier": "premium",
+        "default_lighting": "daylight",
+        "palette": {
+            "wall": "#eae7e1",
+            "floor": "#b18963",
+            "trim": "#33363b",
+            "accent": "#585d66",
+        },
+    },
 }
 
 LIGHTING_PRESETS: dict[str, dict[str, str]] = {
@@ -67,19 +93,25 @@ ROOM_SLOTS: dict[str, dict[str, Any]] = {
         "key": "wall_right_1",
         "name": "Parede Direita Principal",
         "category": "wall",
-        "allowed_item_types": ["bookcase", "desk"],
+        "allowed_item_types": ["bookcase", "desk", "wall_clock", "study_board"],
     },
     "wall_right_2": {
         "key": "wall_right_2",
         "name": "Parede Direita Secundária",
         "category": "wall",
-        "allowed_item_types": ["bookcase", "desk", "wall_art"],
+        "allowed_item_types": ["bookcase", "desk", "wall_art", "wall_clock", "study_board"],
     },
     "corner_left": {
         "key": "corner_left",
         "name": "Canto Esquerdo",
         "category": "floor",
         "allowed_item_types": ["floor_lamp", "plant"],
+    },
+    "corner_right": {
+        "key": "corner_right",
+        "name": "Canto Direito",
+        "category": "floor",
+        "allowed_item_types": ["globe_stand", "trophy_pedestal", "plant", "floor_lamp"],
     },
     "center_floor": {
         "key": "center_floor",
@@ -93,6 +125,12 @@ ROOM_SLOTS: dict[str, dict[str, Any]] = {
         "category": "floor",
         "allowed_item_types": ["armchair"],
     },
+    "side_table": {
+        "key": "side_table",
+        "name": "Mesa Lateral",
+        "category": "floor",
+        "allowed_item_types": ["coffee_table"],
+    },
 }
 
 ITEM_CATALOG: dict[str, dict[str, Any]] = {
@@ -100,6 +138,7 @@ ITEM_CATALOG: dict[str, dict[str, Any]] = {
         "key": "bookcase",
         "name": "Estante de Livros",
         "category": "bookcase",
+        "plan_tier": "free",
         "shelves_per_unit": 4,
         "styles": [
             {"key": "classic_walnut", "name": "Clássica com Moldura"},
@@ -117,6 +156,7 @@ ITEM_CATALOG: dict[str, dict[str, Any]] = {
         "key": "desk",
         "name": "Escrivaninha",
         "category": "furniture",
+        "plan_tier": "free",
         "styles": [
             {"key": "classic_desk", "name": "Clássica"},
             {"key": "studio_desk", "name": "Estúdio"},
@@ -131,6 +171,7 @@ ITEM_CATALOG: dict[str, dict[str, Any]] = {
         "key": "wall_art",
         "name": "Quadro Decorativo",
         "category": "furniture",
+        "plan_tier": "free",
         "styles": [
             {"key": "botanical_frame", "name": "Gravura Botânica"},
             {"key": "architectural_print", "name": "Esboço Arquitetônico"},
@@ -145,6 +186,7 @@ ITEM_CATALOG: dict[str, dict[str, Any]] = {
         "key": "floor_lamp",
         "name": "Luminária de Chão",
         "category": "furniture",
+        "plan_tier": "free",
         "styles": [
             {"key": "brass_arch", "name": "Arco em Latão"},
             {"key": "tripod_linen", "name": "Tripé com Cúpula"},
@@ -159,6 +201,7 @@ ITEM_CATALOG: dict[str, dict[str, Any]] = {
         "key": "plant",
         "name": "Planta Ornamental",
         "category": "furniture",
+        "plan_tier": "free",
         "styles": [
             {"key": "fiddle_leaf", "name": "Ficus Lyrata"},
             {"key": "monstera_pot", "name": "Costela-de-Adão"},
@@ -173,6 +216,7 @@ ITEM_CATALOG: dict[str, dict[str, Any]] = {
         "key": "rug",
         "name": "Tapete",
         "category": "furniture",
+        "plan_tier": "free",
         "styles": [
             {"key": "persian_woven", "name": "Persa Clássico"},
             {"key": "herringbone_wool", "name": "Lã Espinha de Peixe"},
@@ -187,6 +231,7 @@ ITEM_CATALOG: dict[str, dict[str, Any]] = {
         "key": "armchair",
         "name": "Poltrona de Leitura",
         "category": "furniture",
+        "plan_tier": "free",
         "styles": [
             {"key": "chesterfield", "name": "Chesterfield"},
             {"key": "lounge_nordic", "name": "Poltrona Nórdica"},
@@ -195,6 +240,81 @@ ITEM_CATALOG: dict[str, dict[str, Any]] = {
             {"key": "cognac_leather", "name": "Couro Conhaque"},
             {"key": "olive_velvet", "name": "Veludo Oliva"},
             {"key": "charcoal_linen", "name": "Linho Grafite"},
+        ],
+    },
+    "coffee_table": {
+        "key": "coffee_table",
+        "name": "Mesa Lateral de Leitura",
+        "category": "furniture",
+        "plan_tier": "premium",
+        "styles": [
+            {"key": "round_side", "name": "Redonda Clássica"},
+            {"key": "minimal_square", "name": "Quadrada Minimalista"},
+        ],
+        "finishes": [
+            {"key": "walnut", "name": "Nogueira"},
+            {"key": "oak", "name": "Carvalho"},
+            {"key": "matte_black", "name": "Preto Fosco"},
+        ],
+    },
+    "globe_stand": {
+        "key": "globe_stand",
+        "name": "Globo Terrestre em Pedestal",
+        "category": "furniture",
+        "plan_tier": "premium",
+        "styles": [
+            {"key": "antique_brass", "name": "Clássico em Latão"},
+            {"key": "modern_slate", "name": "Contemporâneo Ardósia"},
+        ],
+        "finishes": [
+            {"key": "brass", "name": "Latão"},
+            {"key": "walnut", "name": "Nogueira"},
+            {"key": "matte_black", "name": "Preto Fosco"},
+        ],
+    },
+    "wall_clock": {
+        "key": "wall_clock",
+        "name": "Relógio de Parede",
+        "category": "furniture",
+        "plan_tier": "premium",
+        "styles": [
+            {"key": "classic_brass", "name": "Clássico em Latão"},
+            {"key": "minimal_dial", "name": "Mostrador Minimalista"},
+        ],
+        "finishes": [
+            {"key": "brass", "name": "Latão"},
+            {"key": "matte_black", "name": "Preto Fosco"},
+            {"key": "walnut", "name": "Nogueira"},
+        ],
+    },
+    "study_board": {
+        "key": "study_board",
+        "name": "Quadro de Notas & Estudo",
+        "category": "furniture",
+        "plan_tier": "premium",
+        "styles": [
+            {"key": "cork_pinboard", "name": "Cortiça com Notas"},
+            {"key": "slate_grid", "name": "Painel Ardósia"},
+        ],
+        "finishes": [
+            {"key": "oak", "name": "Carvalho"},
+            {"key": "walnut", "name": "Nogueira"},
+            {"key": "matte_black", "name": "Preto Fosco"},
+        ],
+    },
+    "trophy_pedestal": {
+        "key": "trophy_pedestal",
+        "name": "Pedestal de Conquistas",
+        "category": "furniture",
+        "plan_tier": "premium",
+        "styles": [
+            {"key": "elo_pedestal", "name": "Pedestal de Elo"},
+            {"key": "gallery_plinth", "name": "Plinto de Galeria"},
+        ],
+        "finishes": [
+            {"key": "obsidian", "name": "Obsidiana"},
+            {"key": "brass", "name": "Latão"},
+            {"key": "marble_white", "name": "Mármore Claro"},
         ],
     },
 }

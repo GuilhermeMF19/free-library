@@ -250,6 +250,14 @@ async def upsert_room_slot(
             detail="Invalid style_variant or finish_variant for item_type",
         )
 
+    item_spec = ITEM_CATALOG.get(payload.item_type, {})
+    if item_spec.get("plan_tier") == "premium" and user.plan_tier != "premium":
+        raise PlanLimitExceededError(
+            resource="premium_furniture",
+            limit=0,
+            current_plan=user.plan_tier,
+        )
+
     library = await get_user_library_row(db, user.id)
     limits = get_plan_limits(user.plan_tier)
 

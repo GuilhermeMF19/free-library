@@ -38,6 +38,7 @@ export function LibraryCanvas({
   children,
 }: LibraryCanvasProps) {
   const library = useLibraryStore((s) => s.library);
+  const user = useLibraryStore((s) => s.user);
   const cameraFocus = useLibraryStore((s) => s.cameraFocus);
   const setCameraFocus = useLibraryStore((s) => s.setCameraFocus);
   const openBook = useLibraryStore((s) => s.openBook);
@@ -132,6 +133,7 @@ export function LibraryCanvas({
         <FurnitureModels
           items={library.room_items}
           lighting={lighting}
+          userElo={user?.elo?.key ?? null}
           onFocusSlot={(slotKey) => setCameraFocus(slotKey)}
           renderBookcaseContent={
             renderBookcaseContent ??

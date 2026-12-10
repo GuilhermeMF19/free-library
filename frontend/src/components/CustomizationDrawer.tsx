@@ -364,6 +364,8 @@ function SlotEditor({
                 ? currentItem.item_type === 'bookcase'
                 : currentItem.item_type !== 'bookcase'
               : false;
+            const isPremiumItem = def.plan_tier === 'premium';
+            const isItemTierLocked = isFreeAuthenticated && isPremiumItem;
             const isQuotaLocked =
               isFreeAuthenticated &&
               !currentlyHoldsSameCategory &&
@@ -383,7 +385,19 @@ function SlotEditor({
                 }`}
               >
                 {def.name}
-                {isQuotaLocked && <Lock className="h-3 w-3 text-amber-400" />}
+                {isPremiumItem && (
+                  <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
+                    {isItemTierLocked ? (
+                      <Lock className="h-2.5 w-2.5" />
+                    ) : (
+                      <Crown className="h-2.5 w-2.5" />
+                    )}
+                    Premium
+                  </span>
+                )}
+                {!isPremiumItem && isQuotaLocked && (
+                  <Lock className="h-3 w-3 text-amber-400" />
+                )}
               </button>
             );
           })}

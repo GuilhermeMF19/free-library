@@ -80,13 +80,24 @@ export function PlanLimitModal() {
         </div>
 
         <p className="mb-4 text-sm leading-relaxed text-zinc-300">
-          Seu plano permite até{' '}
-          <span className="font-semibold text-amber-300">
-            {planLimitModal.limit} {resourceLabel}
-          </span>
+          {planLimitModal.resource === 'premium_furniture' ? (
+            <>
+              Este móvel decorativo é{' '}
+              <span className="font-semibold text-amber-300">
+                exclusivo do plano Premium
+              </span>
+            </>
+          ) : (
+            <>
+              Seu plano permite até{' '}
+              <span className="font-semibold text-amber-300">
+                {planLimitModal.limit} {resourceLabel}
+              </span>
+            </>
+          )}
           . No plano <span className="font-semibold text-zinc-100">Premium</span> você
           desbloqueia até 300 livros, 4 estantes (16 prateleiras), todos os móveis
-          decorativos e os 3 temas de biblioteca.
+          decorativos e os 5 temas de biblioteca.
         </p>
 
         <div className="flex justify-end">
