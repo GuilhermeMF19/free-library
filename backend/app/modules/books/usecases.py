@@ -26,6 +26,7 @@ from app.modules.books.schemas import (
 )
 from app.modules.library.schemas import BookSummaryOut
 from app.services.text import build_portuguese_tsvector
+from app.modules.gamification.service import safe_record_gamification_event
 from app.modules.library.usecases import get_user_library_row
 
 _SUPPORTED_IMPORT_EXTENSIONS = frozenset({".md", ".txt", ".pdf"})
@@ -339,7 +340,7 @@ async def create_book(
     shelf = await _resolve_shelf(db, library.id, payload.shelf_id)
     await _check_book_quota(db, library.id, user)
 
-    return await _persist_new_book(
+    book_out = await _persist_new_book(
         db,
         library_id=library.id,
         shelf_id=shelf.id,
@@ -352,6 +353,8 @@ async def create_book(
         visibility=payload.visibility,
         indexing_hook=indexing_hook,
     )
+    await safe_record_gamification_event(db, user.id, "book_created")
+    return book_out
 
 
 async def import_book_document(
@@ -403,7 +406,7 @@ async def import_book_document(
     await _check_book_quota(db, library.id, user)
 
     final_title = (clean_override_title or extracted_title)[:500]
-    return await _persist_new_book(
+    book_out = await _persist_new_book(
         db,
         library_id=library.id,
         shelf_id=shelf.id,
@@ -416,6 +419,8 @@ async def import_book_document(
         visibility="inherit",
         indexing_hook=indexing_hook,
     )
+    await safe_record_gamification_event(db, user.id, "book_imported")
+    return book_out
 
 
 async def get_book(

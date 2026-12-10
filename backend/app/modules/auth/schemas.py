@@ -7,6 +7,8 @@ from email_validator import EmailNotValidError, validate_email
 from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, model_validator
 
 from app.models import User
+from app.modules.gamification.schemas import EloOut
+from app.modules.gamification.service import get_elo_for_level
 from app.plans import get_plan_limits
 
 _LOCAL_DOMAIN_EMAIL_RE = re.compile(
@@ -47,18 +49,31 @@ class UserResponse(BaseModel):
     id: UUID
     email: AccountEmail
     name: str
+    avatar_url: str | None = None
+    level: int = 1
+    elo: EloOut | None = None
     plan_tier: Literal["free", "premium"]
     created_at: datetime
     limits: PlanLimitsOut
 
     @classmethod
-    def from_user(cls, user: User) -> "UserResponse":
-        """Build a UserResponse including derived Freemium plan limits."""
+    def from_user(cls, user: User, *, level: int = 1) -> "UserResponse":
+        """Build a UserResponse including derived Freemium plan limits and Elo summary."""
         limits = get_plan_limits(user.plan_tier)
+        tier = get_elo_for_level(level)
         return cls(
             id=user.id,
             email=user.email,
             name=user.name,
+            avatar_url=user.avatar_url,
+            level=level,
+            elo=EloOut(
+                key=tier.key,
+                label=tier.label,
+                min_level=tier.min_level,
+                max_level=tier.max_level,
+                color=tier.color,
+            ),
             plan_tier=user.plan_tier,  # type: ignore[arg-type]
             created_at=user.created_at,
             limits=PlanLimitsOut(

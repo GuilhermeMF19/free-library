@@ -1,3 +1,4 @@
+import logging
 import math
 import uuid
 from datetime import date, timedelta
@@ -240,3 +241,25 @@ async def get_user_gamification_summary(
         total_reviews_completed=stats.total_reviews_completed,
         achievements=achievements_out,
     )
+
+
+_logger = logging.getLogger(__name__)
+
+
+async def safe_record_gamification_event(
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    event_type: str,
+) -> GamificationEventResult | None:
+    """Record a gamification event and commit without ever failing the caller."""
+    try:
+        result = await record_gamification_event(db, user_id, event_type)
+        await db.commit()
+        return result
+    except Exception:
+        _logger.exception("Gamification event '%s' failed for user %s", event_type, user_id)
+        try:
+            await db.rollback()
+        except Exception:
+            pass
+        return None
