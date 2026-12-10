@@ -4,8 +4,10 @@ export type RoomSlotKey =
   | 'wall_right_1'
   | 'wall_right_2'
   | 'corner_left'
+  | 'corner_right'
   | 'center_floor'
-  | 'seating';
+  | 'seating'
+  | 'side_table';
 
 export type Vec3 = [number, number, number];
 
@@ -67,6 +69,12 @@ export const SLOT_TRANSFORMS: Record<RoomSlotKey, SlotTransform> = {
     rotation: [0, Math.PI / 4, 0],
     footprint: [0.75, 0.75],
   },
+  corner_right: {
+    key: 'corner_right',
+    position: [2.75, 0, -2.55],
+    rotation: [0, -Math.PI / 4, 0],
+    footprint: [0.75, 0.75],
+  },
   center_floor: {
     key: 'center_floor',
     position: [0.25, 0.008, 0.25],
@@ -78,6 +86,12 @@ export const SLOT_TRANSFORMS: Record<RoomSlotKey, SlotTransform> = {
     position: [1.95, 0, 1.85],
     rotation: [0, -Math.PI * 0.75, 0],
     footprint: [1.05, 1.05],
+  },
+  side_table: {
+    key: 'side_table',
+    position: [1.05, 0, 2.35],
+    rotation: [0, 0, 0],
+    footprint: [0.7, 0.7],
   },
 };
 
@@ -118,6 +132,12 @@ export const CAMERA_PRESETS: Record<string, CameraPreset> = {
     position: [2.4, 2.9, 6.2],
     target: [-2.5, 1.0, 2.6],
   },
+  corner_right: {
+    key: 'corner_right',
+    label: 'Canto Direito',
+    position: [6.2, 2.8, 2.4],
+    target: [2.6, 0.95, -2.4],
+  },
   center_floor: {
     key: 'center_floor',
     label: 'Centro do Piso',
@@ -129,6 +149,12 @@ export const CAMERA_PRESETS: Record<string, CameraPreset> = {
     label: 'Área de Leitura',
     position: [5.8, 3.2, 5.8],
     target: [1.8, 0.8, 1.7],
+  },
+  side_table: {
+    key: 'side_table',
+    label: 'Mesa Lateral',
+    position: [4.6, 2.7, 5.4],
+    target: [1.05, 0.55, 2.35],
   },
 };
 

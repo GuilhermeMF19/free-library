@@ -7,6 +7,7 @@ import {
   getCameraPreset,
   type RoomSlotKey,
 } from '../scene/slotLayout';
+import { getThemeConfig } from '../scene/themes';
 
 const EXPECTED_SLOTS: RoomSlotKey[] = [
   'wall_left_1',
@@ -14,8 +15,10 @@ const EXPECTED_SLOTS: RoomSlotKey[] = [
   'wall_right_1',
   'wall_right_2',
   'corner_left',
+  'corner_right',
   'center_floor',
   'seating',
+  'side_table',
 ];
 
 function boxesOverlapXZ(
@@ -94,13 +97,40 @@ describe('scene slotLayout & external camera constraints', () => {
 
   it('provides overview and per-slot camera presets all external to the room', () => {
     expect(CAMERA_PRESETS.overview).toBeDefined();
-    for (const slotKey of ['wall_left_1', 'wall_left_2', 'wall_right_1', 'wall_right_2', 'seating']) {
+    for (const slotKey of [
+      'wall_left_1',
+      'wall_left_2',
+      'wall_right_1',
+      'wall_right_2',
+      'corner_left',
+      'corner_right',
+      'seating',
+      'side_table',
+    ]) {
       const preset = getCameraPreset(slotKey);
       expect(preset).toBeDefined();
+      expect(CAMERA_PRESETS[slotKey]).toBeDefined();
       const [px, py, pz] = preset.position;
       expect(py).toBeGreaterThanOrEqual(ROOM_BOUNDS.minCameraY);
       expect(px > ROOM_BOUNDS.minExternalCoord || pz > ROOM_BOUNDS.minExternalCoord).toBe(true);
+      const clamped = clampCameraZoom(preset.position, preset.target);
+      expect(
+        clamped.position[0] >= ROOM_BOUNDS.minExternalCoord ||
+          clamped.position[2] >= ROOM_BOUNDS.minExternalCoord,
+      ).toBe(true);
     }
+  });
+
+  it('returns distinct palettes for new premium themes jardim_botanico and atelier_minimalista', () => {
+    const fallback = getThemeConfig('nogueira_classica');
+    const jardim = getThemeConfig('jardim_botanico');
+    const atelier = getThemeConfig('atelier_minimalista');
+
+    expect(jardim.key).toBe('jardim_botanico');
+    expect(atelier.key).toBe('atelier_minimalista');
+    expect(jardim.wallColor).not.toBe(fallback.wallColor);
+    expect(atelier.wallColor).not.toBe(fallback.wallColor);
+    expect(jardim.wallColor).not.toBe(atelier.wallColor);
   });
 
   it('clampCameraZoom keeps camera strictly external to the room and above the floor', () => {

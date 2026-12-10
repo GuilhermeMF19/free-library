@@ -246,6 +246,7 @@ export interface ItemCatalogEntry {
   key: string;
   name: string;
   category: 'bookcase' | 'furniture' | string;
+  plan_tier?: PlanTier;
   shelves_per_unit?: number;
   styles: ItemVariantOption[];
   finishes: ItemVariantOption[];

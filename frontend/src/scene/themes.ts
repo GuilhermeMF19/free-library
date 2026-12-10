@@ -1,7 +1,9 @@
 export type RoomThemeKey =
   | 'nogueira_classica'
   | 'estudio_carvalho'
-  | 'biblioteca_noturna';
+  | 'biblioteca_noturna'
+  | 'jardim_botanico'
+  | 'atelier_minimalista';
 
 export type LightingPresetKey = 'warm' | 'warm_lamp' | 'daylight' | 'amber';
 
@@ -81,6 +83,36 @@ export const THEME_CONFIGS: Record<RoomThemeKey, ThemeConfig> = {
     accentMetalness: 0.88,
     accentRoughness: 0.26,
     defaultLighting: 'amber',
+  },
+  jardim_botanico: {
+    key: 'jardim_botanico',
+    wallColor: '#cfd8cd',
+    floorColor: '#9a7a56',
+    floorGrainColor: '#755939',
+    trimColor: '#4b5d4e',
+    accentColor: '#b59652',
+    wainscotColor: '#5e7361',
+    cutawayEdgeColor: '#252e27',
+    wallRoughness: 0.86,
+    floorRoughness: 0.54,
+    accentMetalness: 0.78,
+    accentRoughness: 0.34,
+    defaultLighting: 'daylight',
+  },
+  atelier_minimalista: {
+    key: 'atelier_minimalista',
+    wallColor: '#eae7e1',
+    floorColor: '#b18963',
+    floorGrainColor: '#8b6645',
+    trimColor: '#33363b',
+    accentColor: '#585d66',
+    wainscotColor: '#dcd7ce',
+    cutawayEdgeColor: '#1f2124',
+    wallRoughness: 0.84,
+    floorRoughness: 0.5,
+    accentMetalness: 0.65,
+    accentRoughness: 0.38,
+    defaultLighting: 'daylight',
   },
 };
 
