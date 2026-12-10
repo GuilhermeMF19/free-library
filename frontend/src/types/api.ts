@@ -9,10 +9,74 @@ export interface PlanLimits {
   allowed_themes: string[];
 }
 
+export type EloTierKey =
+  | 'iron'
+  | 'bronze'
+  | 'silver'
+  | 'gold'
+  | 'platinum'
+  | 'diamond'
+  | 'master';
+
+export interface EloOut {
+  key: EloTierKey;
+  label: string;
+  min_level: number;
+  max_level: number | null;
+  color: string;
+}
+
+export interface AchievementDTO {
+  key: string;
+  title: string;
+  description: string;
+  xp_reward: number;
+  icon: string;
+  category: string;
+  unlocked: boolean;
+  unlocked_at: string | null;
+  progress: number;
+  target: number;
+}
+
+export interface ProfileStatsDTO {
+  xp: number;
+  level: number;
+  current_level_xp: number;
+  next_level_xp: number;
+  elo: EloOut;
+  current_streak_days: number;
+  longest_streak_days: number;
+  last_activity_date: string | null;
+  total_books_created: number;
+  total_pomodoros_completed: number;
+  total_reviews_completed: number;
+}
+
+export interface ProfileResponse {
+  id: string;
+  email: string;
+  name: string;
+  bio: string | null;
+  avatar_url: string | null;
+  plan_tier: PlanTier;
+  created_at: string;
+  stats: ProfileStatsDTO;
+  achievements: AchievementDTO[];
+}
+
+export interface ProfileUpdatePayload {
+  name?: string;
+  bio?: string | null;
+}
+
 export interface UserProfile {
   id: string;
   email: string;
   name: string;
+  avatar_url?: string | null;
+  level?: number;
+  elo?: EloOut | null;
   plan_tier: PlanTier;
   created_at: string;
   limits: PlanLimits;

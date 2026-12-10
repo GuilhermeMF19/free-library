@@ -74,6 +74,7 @@ export interface LibraryStoreState {
     item: { book: BookSummaryDTO; isTouch: boolean } | null,
   ) => void;
   setLibrary: (library: LibraryPayload | null) => void;
+  setUser: (user: UserProfile | null) => void;
   setCameraFocus: (focus: string | null) => void;
   setZoomMultiplier: (zoom: number) => void;
   setAuthModalOpen: (open: boolean) => void;
@@ -658,6 +659,8 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => {
     setHighlightedBook: (highlightedBook) => set({ highlightedBook }),
 
     setLibrary: (library) => set({ library }),
+
+    setUser: (user) => set({ user }),
 
     setCameraFocus: (focus) =>
       set({

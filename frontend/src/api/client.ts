@@ -10,6 +10,8 @@ import type {
   LoginPayload,
   PlanLimitError,
   PlanTier,
+  ProfileResponse,
+  ProfileUpdatePayload,
   RegisterPayload,
   RoomSlotUpsertPayload,
   SearchResponseDTO,
@@ -442,6 +444,33 @@ class ApiClient {
     const params = new URLSearchParams({ q: query, limit: String(limit) });
     return this.request<SearchResponseDTO>(`/api/search?${params.toString()}`, {
       method: 'GET',
+    });
+  }
+
+  // Profile & Gamification
+  async getProfile(): Promise<ProfileResponse> {
+    return this.request<ProfileResponse>('/api/profile', { method: 'GET' });
+  }
+
+  async updateProfile(payload: ProfileUpdatePayload): Promise<ProfileResponse> {
+    return this.request<ProfileResponse>('/api/profile', {
+      method: 'PATCH',
+      body: payload,
+    });
+  }
+
+  async uploadAvatar(file: File): Promise<ProfileResponse> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return this.request<ProfileResponse>('/api/profile/avatar', {
+      method: 'POST',
+      body: formData,
+    });
+  }
+
+  async deleteAvatar(): Promise<ProfileResponse> {
+    return this.request<ProfileResponse>('/api/profile/avatar', {
+      method: 'DELETE',
     });
   }
 }
