@@ -1,10 +1,11 @@
 from fastapi import APIRouter, Depends, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import get_current_user
 from app.config import Settings, get_settings
 from app.database import get_db
-from app.models import User
+from app.models import User, UserStats
 from app.modules.auth.schemas import (
     DemoPlanSwitchRequest,
     LoginRequest,
@@ -51,9 +52,16 @@ async def refresh_tokens(
 
 
 @router.get("/me", response_model=UserResponse)
-async def get_me(current_user: User = Depends(get_current_user)) -> UserResponse:
-    """Return the authenticated user's profile and active plan limits."""
-    return UserResponse.from_user(current_user)
+async def get_me(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> UserResponse:
+    """Return the authenticated user's profile, Elo summary, and active plan limits."""
+    stats_res = await db.execute(
+        select(UserStats.level).where(UserStats.user_id == current_user.id)
+    )
+    level = stats_res.scalar_one_or_none() or 1
+    return UserResponse.from_user(current_user, level=level)
 
 
 @router.post("/demo-plan", response_model=UserResponse)

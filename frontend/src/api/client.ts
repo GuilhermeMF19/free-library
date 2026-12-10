@@ -10,6 +10,8 @@ import type {
   LoginPayload,
   PlanLimitError,
   PlanTier,
+  ProfileResponse,
+  ProfileUpdatePayload,
   RegisterPayload,
   RoomSlotUpsertPayload,
   SearchResponseDTO,
@@ -36,7 +38,14 @@ export class ApiError extends Error {
     if (payload && typeof payload === 'object') {
       const record = payload as Record<string, unknown>;
       if (typeof record.code === 'string') this.code = record.code;
-      if (typeof record.detail === 'string') this.detail = record.detail;
+      if (typeof record.detail === 'string') {
+        this.detail = record.detail;
+      } else if (Array.isArray(record.detail) && record.detail.length > 0) {
+        const first = record.detail[0] as Record<string, unknown> | undefined;
+        if (first && typeof first.msg === 'string') {
+          this.detail = first.msg;
+        }
+      }
     }
   }
 }
@@ -442,6 +451,33 @@ class ApiClient {
     const params = new URLSearchParams({ q: query, limit: String(limit) });
     return this.request<SearchResponseDTO>(`/api/search?${params.toString()}`, {
       method: 'GET',
+    });
+  }
+
+  // Profile & Gamification
+  async getProfile(): Promise<ProfileResponse> {
+    return this.request<ProfileResponse>('/api/profile', { method: 'GET' });
+  }
+
+  async updateProfile(payload: ProfileUpdatePayload): Promise<ProfileResponse> {
+    return this.request<ProfileResponse>('/api/profile', {
+      method: 'PATCH',
+      body: payload,
+    });
+  }
+
+  async uploadAvatar(file: File): Promise<ProfileResponse> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return this.request<ProfileResponse>('/api/profile/avatar', {
+      method: 'POST',
+      body: formData,
+    });
+  }
+
+  async deleteAvatar(): Promise<ProfileResponse> {
+    return this.request<ProfileResponse>('/api/profile/avatar', {
+      method: 'DELETE',
     });
   }
 }

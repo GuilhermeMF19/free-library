@@ -16,6 +16,7 @@ from app.modules.library.catalog import (
     is_valid_variant,
 )
 from app.models import Book, Library, RoomItem, Shelf, User
+from app.modules.gamification.service import safe_record_gamification_event
 from app.plans import PlanLimitExceededError, get_plan_limits
 from app.modules.library.exceptions import (
     LibraryNotFoundError,
@@ -216,6 +217,7 @@ async def update_library_theme(
 
     await db.commit()
     await db.refresh(library)
+    await safe_record_gamification_event(db, user.id, "customizer")
     return await build_library_response(db, library)
 
 
@@ -336,6 +338,7 @@ async def upsert_room_slot(
             )
 
     await db.commit()
+    await safe_record_gamification_event(db, user.id, "customizer")
     return await build_library_response(db, library)
 
 
@@ -506,6 +509,7 @@ async def update_library_visibility(
 ) -> LibraryResponse:
     """Update library visibility, normalized public_slug, and share_token."""
     library = await get_user_library_row(db, user.id)
+    previous_visibility = library.visibility
     library.visibility = payload.visibility
 
     if payload.public_slug is not None:
@@ -534,4 +538,6 @@ async def update_library_visibility(
 
     await db.commit()
     await db.refresh(library)
+    if previous_visibility == "private" and payload.visibility in ("public", "unlisted"):
+        await safe_record_gamification_event(db, user.id, "library_shared")
     return await build_library_response(db, library)

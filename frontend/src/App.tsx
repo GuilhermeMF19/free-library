@@ -19,16 +19,19 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { apiClient, isPlanLimitError } from './api/client';
+import { AchievementToast } from './components/AchievementToast';
 import { AuthModal } from './components/AuthModal';
 import { BookOverlay } from './components/BookOverlay';
 import { CustomSelect } from './components/CustomSelect';
 import { CustomizationDrawer } from './components/CustomizationDrawer';
 import { DemoBanner } from './components/DemoBanner';
+import { EloBadge, getEloRingClass } from './components/EloBadge';
 import { ImportBookModal } from './components/ImportBookModal';
 import { PlanLimitModal } from './components/PlanLimitModal';
 import { SearchModal } from './components/SearchModal';
 import { ShareModal } from './components/ShareModal';
 import { ShelfDrawer } from './components/ShelfDrawer';
+import { ProfilePage } from './pages/ProfilePage';
 import { LibraryCanvas } from './scene/LibraryCanvas';
 import { getCameraPreset } from './scene/slotLayout';
 import { useLibraryStore } from './store/useLibraryStore';
@@ -52,6 +55,9 @@ export function App() {
   const setCameraFocus = useLibraryStore((s) => s.setCameraFocus);
   const setAuthModalOpen = useLibraryStore((s) => s.setAuthModalOpen);
   const clearError = useLibraryStore((s) => s.clearError);
+  const achievementQueue = useLibraryStore((s) => s.achievementQueue);
+  const dismissAchievement = useLibraryStore((s) => s.dismissAchievement);
+  const syncGamification = useLibraryStore((s) => s.syncGamification);
 
   const [customizerOpen, setCustomizerOpen] = useState(false);
   const [shelfDrawerOpen, setShelfDrawerOpen] = useState(false);
@@ -59,6 +65,7 @@ export function App() {
   const [shareModalOpen, setShareModalOpen] = useState(false);
 
   const navigate = useNavigate();
+  const profileMatch = useMatch('/perfil');
   const slugMatch = useMatch('/b/:slug');
   const tokenMatch = useMatch('/s/:token');
   const sharedSlug = slugMatch?.params.slug;
@@ -83,6 +90,12 @@ export function App() {
       void initialize();
     }
   }, [sharedSlug, sharedToken, initialize, loadSharedLibrary]);
+
+  useEffect(() => {
+    if (mode === 'authenticated') {
+      void syncGamification(true);
+    }
+  }, [mode, syncGamification]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -145,6 +158,7 @@ export function App() {
       setLibrary(refreshed);
       setActiveBook(created);
       setNewBookModalOpen(false);
+      void syncGamification(false);
     } catch (err) {
       if (isPlanLimitError(err)) {
         useLibraryStore.setState({ planLimitModal: err.payload });
@@ -156,6 +170,24 @@ export function App() {
       setCreatingBook(false);
     }
   };
+
+  const activeToast = achievementQueue[0] ?? null;
+
+  if (profileMatch) {
+    return (
+      <>
+        <ProfilePage />
+        {activeToast && (
+          <div className="pointer-events-none fixed right-4 top-4 z-50">
+            <AchievementToast
+              achievement={activeToast}
+              onDismiss={() => dismissAchievement(activeToast.key)}
+            />
+          </div>
+        )}
+      </>
+    );
+  }
 
   return (
     <div className="relative flex h-screen w-full flex-col overflow-hidden bg-black text-zinc-100 print:h-auto print:overflow-visible print:bg-white">
@@ -226,10 +258,31 @@ export function App() {
                 <Share2 className="h-3.5 w-3.5 text-amber-400" />
                 Compartilhar
               </button>
-              <div className="hidden items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-300 sm:flex">
-                <User className="h-3.5 w-3.5 text-zinc-400" />
-                <span>{user.name}</span>
-              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/perfil')}
+                className="inline-flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs text-zinc-200 transition hover:border-amber-500/50 hover:bg-zinc-900"
+              >
+                <span
+                  className={`flex h-6 w-6 items-center justify-center overflow-hidden rounded-full bg-zinc-800 ring-2 ${getEloRingClass(user.elo?.key)}`}
+                >
+                  {user.avatar_url ? (
+                    <img
+                      src={user.avatar_url}
+                      alt={user.name}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <User className="h-3.5 w-3.5 text-zinc-400" />
+                  )}
+                </span>
+                <span className="hidden sm:inline">{user.name}</span>
+                {user.elo && (
+                  <span className="hidden md:inline-flex">
+                    <EloBadge elo={user.elo} level={user.level ?? 1} size="sm" />
+                  </span>
+                )}
+              </button>
               <button
                 type="button"
                 onClick={() => void logout()}
@@ -580,6 +633,14 @@ export function App() {
       <ImportBookModal open={importModalOpen} onClose={() => setImportModalOpen(false)} />
       <AuthModal />
       <PlanLimitModal />
+      {activeToast && (
+        <div className="pointer-events-none fixed right-4 top-4 z-50">
+          <AchievementToast
+            achievement={activeToast}
+            onDismiss={() => dismissAchievement(activeToast.key)}
+          />
+        </div>
+      )}
     </div>
   );
 }

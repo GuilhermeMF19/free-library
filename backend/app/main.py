@@ -6,11 +6,13 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from app.modules.library.exceptions import SlugAlreadyTakenError
+from app.modules.profile.usecases import ProfileMediaError
 from app.plans import PlanLimitExceededError
 from app.routers.auth import router as auth_router
 from app.routers.books import router as books_router
 from app.routers.demo import router as demo_router
 from app.routers.library import ShelfNotEmptyError, router as library_router
+from app.routers.profile import router as profile_router
 from app.routers.search import router as search_router
 from app.routers.shared import router as shared_router
 from app.services.embeddings import get_embedding_provider
@@ -48,6 +50,7 @@ app.include_router(books_router)
 app.include_router(search_router)
 app.include_router(demo_router)
 app.include_router(shared_router)
+app.include_router(profile_router)
 
 
 @app.exception_handler(PlanLimitExceededError)
@@ -96,6 +99,21 @@ async def slug_already_taken_handler(
             "code": "SLUG_ALREADY_TAKEN",
             "slug": exc.slug,
             "detail": str(exc),
+        },
+    )
+
+
+@app.exception_handler(ProfileMediaError)
+async def profile_media_error_handler(
+    _request: Request,
+    exc: ProfileMediaError,
+) -> JSONResponse:
+    """Return structured HTTP 400/413 payload for invalid or oversized avatar uploads."""
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={
+            "code": exc.code,
+            "detail": exc.detail,
         },
     )
 
