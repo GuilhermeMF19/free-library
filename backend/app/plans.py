@@ -11,6 +11,8 @@ class PlanLimits:
     max_furniture_items: int
     max_themes: int
     allowed_themes: frozenset[str]
+    max_study_cards: int
+    max_daily_ai_messages: int
 
 
 PLAN_LIMITS: dict[str, PlanLimits] = {
@@ -21,6 +23,8 @@ PLAN_LIMITS: dict[str, PlanLimits] = {
         max_furniture_items=2,
         max_themes=1,
         allowed_themes=frozenset({"nogueira_classica"}),
+        max_study_cards=50,
+        max_daily_ai_messages=15,
     ),
     "premium": PlanLimits(
         max_books=300,
@@ -31,6 +35,8 @@ PLAN_LIMITS: dict[str, PlanLimits] = {
         allowed_themes=frozenset(
             {"nogueira_classica", "estudio_carvalho", "biblioteca_noturna"}
         ),
+        max_study_cards=1000,
+        max_daily_ai_messages=150,
     ),
 }
 
