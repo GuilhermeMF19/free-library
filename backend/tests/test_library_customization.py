@@ -91,6 +91,8 @@ async def test_get_library_returns_theme_items_shelves_and_books_summary(
         "nogueira_classica",
         "estudio_carvalho",
         "biblioteca_noturna",
+        "jardim_botanico",
+        "atelier_minimalista",
     }
     assert set(catalog["slots"].keys()) == {
         "wall_left_1",
@@ -98,8 +100,10 @@ async def test_get_library_returns_theme_items_shelves_and_books_summary(
         "wall_right_1",
         "wall_right_2",
         "corner_left",
+        "corner_right",
         "center_floor",
         "seating",
+        "side_table",
     }
     assert "bookcase" in catalog["items"]
 
@@ -460,3 +464,111 @@ async def test_rename_shelf_updates_name_and_blocks_other_users(
         headers={"Authorization": f"Bearer {token_a}"},
     )
     assert blank_resp.status_code == 422
+
+
+async def test_catalog_exposes_new_slots_items_and_premium_themes(
+    client: AsyncClient,
+) -> None:
+    """Catalog exposes the 2 new slots, 5 premium furniture items, and 2 premium themes."""
+    resp = await client.get("/api/catalog")
+    assert resp.status_code == 200
+    catalog = resp.json()
+
+    for theme_key in ("jardim_botanico", "atelier_minimalista"):
+        assert theme_key in catalog["themes"]
+        assert catalog["themes"][theme_key]["plan_tier"] == "premium"
+
+    assert "corner_right" in catalog["slots"]
+    assert "side_table" in catalog["slots"]
+    assert "coffee_table" in catalog["slots"]["side_table"]["allowed_item_types"]
+    assert "globe_stand" in catalog["slots"]["corner_right"]["allowed_item_types"]
+    assert "trophy_pedestal" in catalog["slots"]["corner_right"]["allowed_item_types"]
+
+    for item_key in (
+        "coffee_table",
+        "globe_stand",
+        "wall_clock",
+        "study_board",
+        "trophy_pedestal",
+    ):
+        assert item_key in catalog["items"]
+        assert catalog["items"][item_key]["plan_tier"] == "premium"
+
+    for base_item in ("bookcase", "desk", "wall_art", "floor_lamp", "plant", "rug", "armchair"):
+        assert catalog["items"][base_item]["plan_tier"] == "free"
+
+
+async def test_free_user_cannot_place_premium_furniture_item_or_new_premium_theme(
+    client: AsyncClient,
+) -> None:
+    """Free users receive 403 PLAN_LIMIT_REACHED for premium furniture items and new premium themes."""
+    token, _ = await _register_user(client)
+    headers = {"Authorization": f"Bearer {token}"}
+
+    slot_resp = await client.put(
+        "/api/library/slots/corner_right",
+        json={
+            "item_type": "globe_stand",
+            "style_variant": "antique_brass",
+            "finish_variant": "brass",
+        },
+        headers=headers,
+    )
+    assert slot_resp.status_code == 403
+    assert slot_resp.json()["code"] == "PLAN_LIMIT_REACHED"
+
+    theme_resp = await client.patch(
+        "/api/library/theme",
+        json={"room_theme": "jardim_botanico"},
+        headers=headers,
+    )
+    assert theme_resp.status_code == 403
+    assert theme_resp.json()["code"] == "PLAN_LIMIT_REACHED"
+
+
+async def test_premium_user_can_place_new_items_in_new_slots_and_switch_to_new_themes(
+    client: AsyncClient,
+    db_session_isolated: AsyncSession,
+) -> None:
+    """Premium users can place the new furniture items in the new slots and use new premium themes."""
+    token, user_id = await _register_user(client, name="Premium Bloco 4")
+    await _upgrade_user_to_premium(db_session_isolated, user_id)
+    headers = {"Authorization": f"Bearer {token}"}
+
+    corner_resp = await client.put(
+        "/api/library/slots/corner_right",
+        json={
+            "item_type": "trophy_pedestal",
+            "style_variant": "elo_pedestal",
+            "finish_variant": "obsidian",
+        },
+        headers=headers,
+    )
+    assert corner_resp.status_code == 200
+    assert any(
+        i["slot_key"] == "corner_right" and i["item_type"] == "trophy_pedestal"
+        for i in corner_resp.json()["room_items"]
+    )
+
+    side_resp = await client.put(
+        "/api/library/slots/side_table",
+        json={
+            "item_type": "coffee_table",
+            "style_variant": "round_side",
+            "finish_variant": "walnut",
+        },
+        headers=headers,
+    )
+    assert side_resp.status_code == 200
+    assert any(
+        i["slot_key"] == "side_table" and i["item_type"] == "coffee_table"
+        for i in side_resp.json()["room_items"]
+    )
+
+    theme_resp = await client.patch(
+        "/api/library/theme",
+        json={"room_theme": "atelier_minimalista"},
+        headers=headers,
+    )
+    assert theme_resp.status_code == 200
+    assert theme_resp.json()["room_theme"] == "atelier_minimalista"
