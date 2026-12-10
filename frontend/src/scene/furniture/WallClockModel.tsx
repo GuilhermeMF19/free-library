@@ -1,8 +1,15 @@
-import { METAL_FINISHES } from '../materials';
+import { METAL_FINISHES, WOOD_FINISHES } from '../materials';
 import type { FurnitureItemProps } from './types';
 
 export function WallClockModel({ item, onFocusSlot }: FurnitureItemProps) {
-  const metal = METAL_FINISHES[item.finish_variant] ?? METAL_FINISHES.brass;
+  const isWood = item.finish_variant === 'walnut';
+  const bezel = isWood
+    ? {
+        color: WOOD_FINISHES.walnut.base,
+        metalness: 0.06,
+        roughness: WOOD_FINISHES.walnut.roughness,
+      }
+    : (METAL_FINISHES[item.finish_variant] ?? METAL_FINISHES.brass);
   const isClassic = item.style_variant === 'classic_brass';
 
   return (
@@ -18,9 +25,9 @@ export function WallClockModel({ item, onFocusSlot }: FurnitureItemProps) {
       <mesh rotation={[Math.PI / 2, 0, 0]} castShadow receiveShadow>
         <cylinderGeometry args={[0.38, 0.38, 0.06, 32]} />
         <meshStandardMaterial
-          color={metal.color}
-          metalness={metal.metalness}
-          roughness={metal.roughness}
+          color={bezel.color}
+          metalness={bezel.metalness}
+          roughness={bezel.roughness}
         />
       </mesh>
 
@@ -49,9 +56,9 @@ export function WallClockModel({ item, onFocusSlot }: FurnitureItemProps) {
       <mesh position={[0, 0, 0.048]} rotation={[Math.PI / 2, 0, 0]}>
         <cylinderGeometry args={[0.022, 0.022, 0.012, 16]} />
         <meshStandardMaterial
-          color={metal.color}
-          metalness={metal.metalness}
-          roughness={metal.roughness}
+          color={bezel.color}
+          metalness={bezel.metalness}
+          roughness={bezel.roughness}
         />
       </mesh>
     </group>

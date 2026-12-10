@@ -26,7 +26,9 @@ export function FurnitureModels({
     <group name="room-furniture">
       {items.map((item) => {
         const transform = SLOT_TRANSFORMS[item.slot_key as RoomSlotKey];
-        const Renderer = FURNITURE_REGISTRY[item.item_type];
+        const Renderer = Object.hasOwn(FURNITURE_REGISTRY, item.item_type)
+          ? FURNITURE_REGISTRY[item.item_type]
+          : undefined;
         if (!transform || !Renderer) return null;
 
         return (
